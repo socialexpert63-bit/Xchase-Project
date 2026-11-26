@@ -1,0 +1,915 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><body>
+<title>Institutional Integration Workbench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Alegreya+Sans:wght@400;500;700&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: fixed ledger sidebar + lifecycle rail across the top + single working canvas. Deliberate single dark look (navy/charcoal, brass accent). */
+:root{
+  --ink:#fbf8f1; --navy:#f5efe4; --panel:#fffdf8; --panel2:#f3ece0; --line:#e6dccb; --line2:#d5c7b0;
+  --fg:#1c1714; --mut:#5f554c; --dim:#8c8173;
+  --brass:#5c1424; --brass2:#7a1f33; --brassbg:rgba(92,20,36,.12);
+  --ok:#3f7a5c; --warn:#a8721f; --bad:#a8352b; --info:#3d5f8a;
+  --f-disp:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --f-body:"Alegreya Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font:14px/1.5 var(--f-body);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.app{display:grid;grid-template-columns:248px 1fr;height:100%}
+/* sidebar */
+.side{background:var(--navy);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding-left:env(safe-area-inset-left,0px)}
+.brand{padding:22px 20px 18px;border-bottom:1px solid var(--line)}
+.brand .mk{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand h1{font:600 19px/1.1 var(--f-disp);letter-spacing:.02em;margin:0}
+.brand p{margin:6px 0 0;color:var(--mut);font-size:11.5px;line-height:1.4}
+.nav{flex:1;overflow:auto;padding:12px 10px}
+.nav .grp{font:500 10px var(--f-mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;padding:14px 10px 6px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:8px 10px;border-radius:6px;color:var(--mut);text-align:left;font-size:13.5px}
+.nav button:hover{background:var(--panel);color:var(--fg)}
+.nav button.on{background:var(--brassbg);color:var(--brass2)}
+.nav .st{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--line2)}
+.nav .st.done{background:var(--ok)} .nav .st.act{background:var(--brass);box-shadow:0 0 0 3px rgba(92,20,36,.2)}
+.nav svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5}
+.sidefoot{padding:14px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+.sidefoot a{color:var(--brass)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:16px;padding:14px max(24px,env(safe-area-inset-right,0px)) 14px 28px;border-bottom:1px solid var(--line);background:var(--navy)}
+.top .client{display:flex;flex-direction:column}
+.top .client b{font:600 18px var(--f-disp);letter-spacing:.01em}
+.top .client span{font:11px var(--f-mono);color:var(--dim);letter-spacing:.06em}
+.top .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 11px var(--f-mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--mut);white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:rgba(63,122,92,.35)} .chip.warn{color:var(--warn);border-color:rgba(168,114,31,.35)}
+.chip.bad{color:var(--bad);border-color:rgba(168,53,43,.35)} .chip.info{color:var(--info);border-color:rgba(61,95,138,.35)}
+.chip.brass{color:var(--brass2);border-color:rgba(92,20,36,.4)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pulse{animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.menubtn{display:none;background:none;border:1px solid var(--line2);border-radius:6px;padding:6px 8px}
+.rail{display:flex;gap:0;padding:12px 28px;border-bottom:1px solid var(--line);overflow-x:auto;background:linear-gradient(var(--navy),var(--ink))}
+.rail button{flex:1;min-width:104px;background:none;border:0;padding:0 4px;text-align:left;color:var(--dim)}
+.rail .bar{height:3px;border-radius:2px;background:var(--line);margin-bottom:7px;position:relative;overflow:hidden}
+.rail .bar i{position:absolute;inset:0;background:var(--brass);transform-origin:left;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.rail .lab{font:500 10.5px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.rail button.cur .lab{color:var(--brass2)} .rail button.done .lab{color:var(--mut)}
+.canvas{flex:1;overflow:auto;padding:28px max(28px,env(safe-area-inset-right,0px)) 80px 28px}
+.view{animation:rise .38s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{opacity:.0;transform:translateY(8px)}}
+.vh{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.vh .eyebrow{font:500 10.5px var(--f-mono);letter-spacing:.16em;color:var(--brass);text-transform:uppercase}
+.vh h2{font:600 34px/1.05 var(--f-disp);margin:4px 0 0;letter-spacing:.005em;text-wrap:balance}
+.vh p{margin:6px 0 0;color:var(--mut);max-width:66ch}
+.vh .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:8px 14px;font-size:13px;display:inline-flex;align-items:center;gap:7px;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--brass);}
+.btn.pri{background:var(--brass);color:#fbf3e8;border-color:var(--brass);font-weight:600}
+.btn.pri:hover{background:var(--brass2)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.card h3{font:600 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.card h3 .r{margin-left:auto;text-transform:none;letter-spacing:0}
+.kpi .v{font:600 34px/1 var(--f-disp);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:6px}
+.kpi .d{font:11px var(--f-mono);margin-top:10px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}.dim{color:var(--dim)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font:500 10.5px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px;border-bottom:1px solid rgba(213,199,176,.7);vertical-align:middle}
+.tbl tr:hover td{background:rgba(92,20,36,.035)}
+.tw{overflow-x:auto}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--brass);border-radius:3px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.prog.ok i{background:var(--ok)}
+/* arch */
+.archwrap{position:relative;overflow-x:auto;background:radial-gradient(circle at 50% 40%,rgba(92,20,36,.06),transparent 60%),var(--navy);border:1px solid var(--line);border-radius:10px}
+.arch{display:block;width:100%;min-width:620px;height:auto}
+.arch .edge{stroke:var(--line2);stroke-width:1.4;fill:none}
+.arch .flow{stroke:var(--brass);stroke-width:1.6;fill:none;stroke-dasharray:4 10;animation:dash 1.6s linear infinite}
+.arch .flow.warn{stroke:var(--warn)} .arch .flow.off{stroke:var(--dim);animation:none;stroke-dasharray:2 6}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.arch .node rect{fill:var(--panel);stroke:var(--line2);stroke-width:1;transition:stroke .2s}
+.arch .node:hover rect,.arch .node.sel rect{stroke:var(--brass)}
+.arch .node{cursor:pointer}
+.arch .node .t{fill:var(--fg);font:500 13px var(--f-body)}
+.arch .node .s{fill:var(--dim);font:10.5px var(--f-mono)}
+.arch .hub rect{fill:#f7ecec;stroke:var(--brass)}
+.arch .grid-bg{stroke:rgba(120,95,70,.10)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:18px;height:2px;background:var(--brass);display:inline-block}
+/* drawer / modal */
+.scrim{position:fixed;inset:0;background:rgba(40,20,18,.38);backdrop-filter:blur(3px);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px;width:min(640px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+.modal.wide{width:min(920px,100%)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.modal header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.modal header h4{margin:0;font:600 22px var(--f-disp)}
+.modal header .x{margin-left:auto;background:none;border:0;color:var(--mut);font-size:20px}
+.modal .bd{padding:20px 22px;overflow:auto}
+.modal footer{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.fld{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.fld label{font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:160px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;padding:6px 12px;font-size:12px;color:var(--mut)}
+.seg button.on{background:var(--brassbg);color:var(--brass2)}
+/* code */
+pre.code{margin:0;background:#f6f1e7;border:1px solid var(--line);border-radius:8px;padding:14px;font:12px/1.6 var(--f-mono);color:#2a231e;overflow:auto;max-height:340px;white-space:pre}
+.k{color:#5c1424}.s{color:#3f6b4f}.n{color:#3d5f8a}.c{color:var(--dim)}
+/* toasts */
+.toasts{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--panel2);border:1px solid var(--line2);border-left:3px solid var(--brass);border-radius:8px;padding:11px 14px;min-width:260px;max-width:360px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:tin .3s cubic-bezier(.2,.8,.2,1)}
+.toast.ok{border-left-color:var(--ok)}.toast.bad{border-left-color:var(--bad)}.toast.warn{border-left-color:var(--warn)}
+.toast b{display:block;font-weight:600;margin-bottom:2px}
+@keyframes tin{from{opacity:0;transform:translateX(20px)}}
+/* skeleton */
+.sk{background:linear-gradient(90deg,var(--panel) 0,var(--panel2) 40%,var(--panel) 80%);background-size:200% 100%;animation:shim 1.1s infinite;border-radius:8px}
+@keyframes shim{to{background-position:-200% 0}}
+/* label */
+.concept{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:30;font:500 10.5px var(--f-mono);letter-spacing:.08em;color:var(--mut);background:rgba(251,248,241,.94);border:1px solid var(--line2);padding:5px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
+/* mapping */
+.map{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr) 110px;gap:0;align-items:center}
+.map>div{padding:9px 10px;border-bottom:1px solid rgba(213,199,176,.7);min-width:0}
+.map .h{font:500 10.5px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.fieldtag{font:12px var(--f-mono);background:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 8px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arrow{color:var(--brass);font-family:var(--f-mono);font-size:11px;display:flex;align-items:center;gap:6px}
+.arrow select{padding:4px 6px;font-size:11px}
+/* workflow */
+.wf{position:relative;overflow-x:auto;background:var(--navy);border:1px solid var(--line);border-radius:10px;padding:26px}
+.wfrow{display:flex;align-items:center;gap:0;min-width:max-content}
+.wnode{width:170px;background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:12px;cursor:pointer;transition:border-color .2s,box-shadow .3s,transform .2s;position:relative}
+.wnode:hover{transform:translateY(-2px)}
+.wnode.sel{border-color:var(--brass)}
+.wnode.run{border-color:var(--brass);box-shadow:0 0 0 4px rgba(92,20,36,.15)}
+.wnode.ok{border-color:rgba(63,122,92,.6)}
+.wnode.fail{border-color:var(--bad)}
+.wnode .ty{font:500 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
+.wnode .nm{font-weight:500;margin:4px 0 2px;font-size:13px}
+.wnode .ds{font-size:11.5px;color:var(--dim);line-height:1.35}
+.wlink{width:46px;height:2px;background:var(--line2);position:relative;overflow:hidden;flex:none}
+.wlink.live::after{content:"";position:absolute;top:0;left:-30%;width:30%;height:100%;background:var(--brass);animation:slide 0.8s linear infinite}
+@keyframes slide{to{left:100%}}
+.wadd{width:40px;height:40px;border-radius:50%;border:1px dashed var(--line2);background:none;color:var(--brass);font-size:20px;flex:none;margin-left:12px}
+/* checklist */
+.chk{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid rgba(213,199,176,.7)}
+.chk input{width:16px;height:16px;margin-top:2px;accent-color:var(--brass);flex:none}
+.chk .t{flex:1}.chk .o{font:11px var(--f-mono);color:var(--dim)}
+/* docs */
+.doctree button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:6px;color:var(--mut);font-size:13px}
+.doctree button.on{background:var(--brassbg);color:var(--brass2)}
+.doc{background:#f3efe6;color:#1d2433;border-radius:8px;padding:36px 40px;font-size:13.5px;line-height:1.65;max-width:78ch}
+.doc h1{font:600 30px/1.1 var(--f-disp);margin:0 0 4px;color:#f5efe4}
+.doc h2{font:600 19px var(--f-disp);margin:24px 0 6px;color:#f5efe4;border-bottom:1px solid #d6cfbf;padding-bottom:4px}
+.doc .meta{font:11px var(--f-mono);color:#6b6455;letter-spacing:.05em}
+.doc table{width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0}
+.doc td,.doc th{border-bottom:1px solid #d6cfbf;padding:6px 8px;text-align:left}
+.doc code{font:12px var(--f-mono);background:#e6e0d2;padding:1px 5px;border-radius:3px}
+.doc .stamp{display:inline-block;border:1px solid #8a7547;color:#8a7547;font:600 10px var(--f-mono);letter-spacing:.12em;padding:3px 8px;border-radius:3px;margin-top:10px}
+/* gauge */
+.gauge{display:flex;align-items:center;gap:22px}
+.gauge svg{flex:none}
+.prov{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:border-color .2s,transform .2s}
+.pcard:hover{border-color:var(--line2);transform:translateY(-2px)}
+.pcard.short{border-color:rgba(92,20,36,.55)}
+.pcard .hd{display:flex;align-items:flex-start;gap:10px}
+.pcard .lg{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;font:600 13px var(--f-mono);background:var(--ink);border:1px solid var(--line2);color:var(--brass);flex:none}
+.score{display:grid;grid-template-columns:90px 1fr 30px;gap:8px;align-items:center;font-size:11.5px;color:var(--mut)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.filters input{max-width:300px}
+.filters select{width:auto}
+.empty{padding:40px;text-align:center;color:var(--dim)}
+.timeline{position:relative;padding-left:20px}
+.timeline::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+.tl{position:relative;padding:0 0 16px}
+.tl::before{content:"";position:absolute;left:-19px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--line2)}
+.tl.done::before{background:var(--ok);border-color:var(--ok)} .tl.cur::before{background:var(--brass);border-color:var(--brass)}
+.tl .w{font:11px var(--f-mono);color:var(--dim)}
+.log{font:11.5px/1.7 var(--f-mono);max-height:260px;overflow:auto;background:#f6f1e7;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.log div{white-space:nowrap}
+.spark{display:block;width:100%;height:auto}
+
+/* X-CHASE house language: ivory paper, oxblood ink, Cormorant display, tracked Inter eyebrows with a leading rule; oxblood sidebar echoes the site's footer */
+:root{--sb:#33060b;--sbfg:#f3e9dc;--sbmut:#cdb7aa;--sbdim:#a08479;--f-eye:"Inter",system-ui,sans-serif}
+body{font-size:15px}
+.side{background:var(--sb);border-right:0;color:var(--sbfg)}
+.brand{border-bottom:1px solid rgba(243,233,220,.14)}
+.client-mark{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid rgba(243,233,220,.14)}
+.client-mark img{width:150px;height:auto;display:block}
+.client-mark span{font:500 9.5px var(--f-eye);letter-spacing:.2em;text-transform:uppercase;color:var(--sbdim)}
+.brand h1{font:500 23px/1.05 var(--f-disp);color:var(--sbfg)}
+.brand p{color:var(--sbmut);font:italic 14px/1.35 var(--f-disp)}
+.brand svg *{stroke:#e8d9c4}.brand svg circle{fill:#e8d9c4}
+.nav .grp{color:var(--sbdim);font:500 10px var(--f-eye);letter-spacing:.22em}
+.nav button{color:var(--sbmut);font-size:15px}
+.nav button:hover{background:rgba(243,233,220,.07);color:var(--sbfg)}
+.nav button.on{background:rgba(243,233,220,.12);color:#fff}
+.nav .st{background:rgba(243,233,220,.25)}.nav .st.done{background:#9fd0b3}.nav .st.act{background:#e8d9c4;box-shadow:0 0 0 3px rgba(232,217,196,.2)}
+.sidefoot{border-top:1px solid rgba(243,233,220,.14);color:var(--sbdim)}
+.sidefoot a{color:var(--sbfg)}
+.top{background:var(--ink)}
+.top .client b{font:500 24px var(--f-disp)}
+.top .client span{font:500 10px var(--f-eye);letter-spacing:.18em;color:var(--dim)}
+.rail{background:var(--ink)}
+.rail .lab{font:italic 500 15px var(--f-disp);letter-spacing:0;text-transform:none}
+.vh .eyebrow,.card h3{font:500 11px var(--f-eye);letter-spacing:.22em;text-transform:uppercase;color:var(--brass);display:flex;align-items:center;gap:12px}
+.vh .eyebrow::before,.card h3::before{content:"";width:28px;height:1px;background:currentColor;flex:none}
+.card h3{color:var(--brass)}
+.vh h2{font:500 48px/1.02 var(--f-disp);margin-top:10px}
+.vh p{font-size:16px}
+.card{border-radius:4px;box-shadow:0 1px 0 rgba(92,20,36,.03)}
+.kpi .v{font:500 44px/1 var(--f-disp)}
+.btn{border-radius:2px;background:transparent;font-size:14px}
+.btn.pri{border-radius:2px}
+.chip{font:500 10.5px var(--f-eye);letter-spacing:.06em}
+.tbl th{font:500 10px var(--f-eye);letter-spacing:.16em}
+.modal{border-radius:4px;box-shadow:0 30px 80px rgba(40,20,18,.25)}
+.modal header h4{font:500 28px var(--f-disp)}
+.fld label{font:500 10px var(--f-eye);letter-spacing:.16em}
+input,select,textarea{background:#fffdf8;border-radius:2px}
+.toast{background:#fffdf8;box-shadow:0 10px 30px rgba(40,20,18,.15)}
+.doc{background:#fffdf8;border:1px solid var(--line);border-radius:2px}
+.doc h1{color:#1c1714}.doc h2{color:#5c1424}
+.wnode{border-radius:3px}.wnode .ty{font:italic 500 14px var(--f-disp);letter-spacing:0;text-transform:none}
+.pcard{border-radius:4px}.pcard .lg{font:500 15px var(--f-disp);background:#f7ecec;border-color:rgba(92,20,36,.25)}
+.archwrap{background:radial-gradient(circle at 50% 40%,rgba(92,20,36,.04),transparent 60%),#fffdf8;border-radius:4px}
+.arch .node .t{font:500 16px var(--f-disp)}
+.arch .node rect{fill:#fffdf8}
+.sk{background:linear-gradient(90deg,#f3ece0 0,#ebe2d2 40%,#f3ece0 80%);background-size:200% 100%}
+.concept{font:500 10px var(--f-eye);letter-spacing:.14em;color:var(--brass)}
+.timeline .tl>div:first-child{font:500 17px var(--f-disp)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g21{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:260px;z-index:50;transform:translateX(-100%);transition:transform .25s}
+  .side.open{transform:none}
+  .menubtn{display:inline-flex}
+  .top{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .rail{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .canvas{padding:20px max(16px,env(safe-area-inset-right,0px)) 80px max(16px,env(safe-area-inset-left,0px))}
+  .g3,.g2{grid-template-columns:1fr}
+  .top .hide-s{display:none}
+  .vh h2{font-size:28px}
+  .map{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .map .mh{display:none}
+  .doc{padding:24px 20px}
+  .concept{font-size:9.5px}
+}
+@media (max-width:480px){.g4{grid-template-columns:1fr 1fr}.kpi .v{font-size:28px}}
+</style>
+
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand">
+      <div class="client-mark"><img src="data:image/avif;base64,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" alt="X-CHASE" width="150" height="47"><span>Concept prepared for <span style="white-space:nowrap">X-CHASE</span></span></div>
+      <div class="mk">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="4" fill="none" stroke="#5c1424"/><path d="M8 21V9m7 12V9m7 12V9M6 9h18M6 21h18" stroke="#5c1424" stroke-width="1.3"/><circle cx="15" cy="15" r="2" fill="#5c1424"/></svg>
+        <h1>Institutional Integration<br>Workbench</h1>
+      </div>
+      <p>From Selected Technology to Operational Infrastructure.</p>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidefoot">Concept for X-CHASE · Prepared by <a href="https://www.profistacks.com/" target="_blank" rel="noopener">Profi Stack</a><br>All systems, vendors and data are simulated.</div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <button class="menubtn" id="menubtn" aria-label="Open navigation">☰</button>
+      <div class="client"><b>Atlas Markets</b><span>MANDATE AM-2026-014 · INSTITUTIONAL BROKERAGE · FICTIONAL</span></div>
+      <div class="sp"></div>
+      <span class="chip info hide-s"><span class="dot"></span>SANDBOX ENVIRONMENT</span>
+      <span class="chip ok hide-s" id="livechip"><span class="dot pulse"></span>SIMULATION LIVE</span>
+      <span class="chip brass" title="Role-based access">R. Haddad · Integration Lead</span>
+    </div>
+    <div class="rail" id="rail"></div>
+    <div class="canvas" id="canvas"></div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+<div class="concept">Independent Concept Prototype | Designed by Profi Stack</div>
+<div id="modalRoot"></div>
+
+<script>
+/* ============ DATA (all fictional) ============ */
+const ICONS={
+overview:'<path d="M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z"/>',
+mandates:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',
+architecture:'<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
+vendors:'<path d="M3 21V9l9-6 9 6v12"/><path d="M8 21v-7h8v7"/>',
+integrations:'<path d="M8 7h8M8 17h8"/><circle cx="5" cy="7" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/>',
+mapping:'<path d="M4 6h6M4 12h6M4 18h6M14 6h6M14 12h6M14 18h6M10 6l4 6M10 12l4 6"/>',
+workflow:'<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M18 9v3H12v3"/>',
+testing:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/>',
+golive:'<path d="M5 19l14-14M9 5h10v10"/>',
+monitoring:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+docs:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 9h6M9 13h6M9 17h4"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+const VIEWS=[
+ {id:'overview',name:'Overview',grp:'Command'},
+ {id:'mandates',name:'Mandates',grp:'Command',stage:0},
+ {id:'architecture',name:'Architecture Blueprint',grp:'Lifecycle',stage:1},
+ {id:'vendors',name:'Vendor Evaluation',grp:'Lifecycle',stage:2},
+ {id:'integrations',name:'Integrations',grp:'Lifecycle',stage:3},
+ {id:'mapping',name:'Data Mapping',grp:'Lifecycle',stage:4},
+ {id:'workflow',name:'Workflow Automation',grp:'Lifecycle'},
+ {id:'testing',name:'Testing & Readiness',grp:'Lifecycle',stage:5},
+ {id:'golive',name:'Go-Live Management',grp:'Lifecycle',stage:6},
+ {id:'monitoring',name:'System Monitoring',grp:'Operate',stage:7},
+ {id:'docs',name:'Documentation',grp:'Operate',stage:8},
+ {id:'settings',name:'Settings',grp:'Operate'}];
+const STAGES=['Mandate','Architecture','Evaluation','Integration','Data Flows','Testing','Go-Live','Monitoring','Handover'];
+const STAGE_VIEW=['mandates','architecture','vendors','integrations','mapping','testing','golive','monitoring','docs'];
+
+const S={
+ stageProg:[100,100,100,72,58,34,10,0,0],
+ systems:[
+  {id:'iam',name:'Identity & Access',cat:'Security',vendor:'Keystone IAM',x:450,y:70,status:'live',proto:'OIDC / SAML 2.0'},
+  {id:'crm',name:'CRM',cat:'Client Lifecycle',vendor:'Meridian CRM',x:150,y:190,status:'live',proto:'REST + Webhooks'},
+  {id:'trd',name:'Trading Platform',cat:'Execution',vendor:'Vantor Trade Server',x:450,y:220,status:'live',proto:'Manager API / FIX 4.4',hub:true},
+  {id:'liq',name:'Liquidity Bridge',cat:'Liquidity',vendor:'Arclight Bridge',x:750,y:190,status:'warn',proto:'FIX 4.4'},
+  {id:'pay',name:'Payment Gateway',cat:'Payments',vendor:'Tessera Pay',x:150,y:360,status:'live',proto:'REST + HMAC'},
+  {id:'bo',name:'Back-Office',cat:'Operations',vendor:'Ledgerline BO',x:450,y:380,status:'pending',proto:'SFTP + REST'},
+  {id:'rep',name:'Reporting Engine',cat:'Reporting',vendor:'Quorum Reports',x:750,y:360,status:'pending',proto:'Event stream'}],
+ links:[['iam','crm'],['iam','trd'],['iam','bo'],['crm','trd'],['crm','pay'],['trd','liq'],['trd','bo'],['pay','bo'],['bo','rep'],['liq','rep']],
+ providers:[
+  {id:1,n:'Vantor Trade Server',c:'Trading Platform',reg:'Multi-asset',api:92,sec:88,fit:90,cost:70,sh:true,lat:'4 ms'},
+  {id:2,n:'Helix Execution Suite',c:'Trading Platform',reg:'FX/CFD',api:84,sec:82,fit:78,cost:82,sh:false,lat:'7 ms'},
+  {id:3,n:'Arclight Bridge',c:'Liquidity Bridge',reg:'FX/CFD',api:88,sec:85,fit:91,cost:76,sh:true,lat:'1.8 ms'},
+  {id:4,n:'Northgate Aggregator',c:'Liquidity Bridge',reg:'Multi-asset',api:80,sec:86,fit:74,cost:68,sh:false,lat:'2.4 ms'},
+  {id:5,n:'Meridian CRM',c:'CRM',reg:'Brokerage',api:90,sec:84,fit:89,cost:72,sh:true,lat:'—'},
+  {id:6,n:'Orbis Client Suite',c:'CRM',reg:'Wealth',api:76,sec:80,fit:70,cost:88,sh:false,lat:'—'},
+  {id:7,n:'Tessera Pay',c:'Payment Gateway',reg:'Cards + APMs',api:91,sec:90,fit:87,cost:74,sh:true,lat:'—'},
+  {id:8,n:'Calder Payments',c:'Payment Gateway',reg:'Bank rails',api:79,sec:88,fit:76,cost:80,sh:false,lat:'—'},
+  {id:9,n:'Ledgerline BO',c:'Back-Office',reg:'Brokerage',api:83,sec:86,fit:88,cost:71,sh:true,lat:'—'},
+  {id:10,n:'Quorum Reports',c:'Reporting',reg:'Regulatory + MI',api:86,sec:83,fit:85,cost:77,sh:true,lat:'—'},
+  {id:11,n:'Keystone IAM',c:'Identity',reg:'Enterprise SSO',api:93,sec:94,fit:90,cost:69,sh:true,lat:'—'},
+  {id:12,n:'Vaultmere Custody',c:'Digital Assets',reg:'MPC wallets',api:85,sec:92,fit:62,cost:60,sh:false,lat:'—'},
+  {id:13,n:'Strata Core Banking',c:'Core Banking',reg:'Accounts & ledgers',api:78,sec:89,fit:58,cost:55,sh:false,lat:'—'},
+  {id:14,n:'Bastion Risk Desk',c:'Risk & Dealing',reg:'A/B book',api:87,sec:85,fit:80,cost:73,sh:false,lat:'—'}],
+ integrations:[
+  {id:'INT-01',from:'crm',to:'trd',name:'Account provisioning',dir:'CRM → Trading',proto:'REST',auth:'OAuth 2.0 client credentials',prog:100,status:'Passed',ep:'POST /v2/accounts'},
+  {id:'INT-02',from:'iam',to:'trd',name:'Staff SSO',dir:'IAM → Trading',proto:'SAML 2.0',auth:'Signed assertions',prog:100,status:'Passed',ep:'POST /sso/acs'},
+  {id:'INT-03',from:'pay',to:'crm',name:'Deposit notifications',dir:'Payments → CRM',proto:'Webhook',auth:'HMAC-SHA256',prog:85,status:'In test',ep:'POST /hooks/deposit'},
+  {id:'INT-04',from:'trd',to:'liq',name:'Order routing',dir:'Trading → Bridge',proto:'FIX 4.4',auth:'Session + IP allowlist',prog:70,status:'Latency review',ep:'FIX NewOrderSingle (35=D)'},
+  {id:'INT-05',from:'trd',to:'bo',name:'End-of-day trade export',dir:'Trading → Back-Office',proto:'SFTP + REST',auth:'SSH key + mTLS',prog:45,status:'Configuring',ep:'PUT /v1/trades/batch'},
+  {id:'INT-06',from:'bo',to:'rep',name:'Regulatory dataset feed',dir:'Back-Office → Reporting',proto:'Event stream',auth:'mTLS',prog:20,status:'Configuring',ep:'topic: bo.positions.eod'},
+  {id:'INT-07',from:'pay',to:'bo',name:'Settlement reconciliation',dir:'Payments → Back-Office',proto:'REST',auth:'OAuth 2.0',prog:30,status:'Configuring',ep:'GET /v1/settlements'}],
+ mapping:[
+  {s:'client.id',t:'login_id',tf:'Direct',ok:true},
+  {s:'client.legal_name',t:'name',tf:'Trim + Upper',ok:true},
+  {s:'client.email',t:'email',tf:'Lowercase',ok:true},
+  {s:'client.country_iso2',t:'country',tf:'ISO-3166 α2→α3',ok:true},
+  {s:'kyc.status',t:'enable',tf:'Enum map',ok:true},
+  {s:'account.base_ccy',t:'currency',tf:'Direct',ok:true},
+  {s:'account.leverage_tier',t:'leverage',tf:'Lookup table',ok:false},
+  {s:'account.group_code',t:'group',tf:'Lookup table',ok:true},
+  {s:'client.created_at',t:'reg_date',tf:'ISO-8601 → Unix',ok:true},
+  {s:'ib.partner_ref',t:'agent_account',tf:'Nullable',ok:false}],
+ workflow:[
+  {ty:'Trigger',nm:'KYC approved',ds:'CRM webhook: kyc.status = APPROVED'},
+  {ty:'Validate',nm:'Schema & sanctions flag',ds:'Check payload; halt on flag'},
+  {ty:'Action',nm:'Provision trading account',ds:'POST /v2/accounts (Trading)'},
+  {ty:'Action',nm:'Create ledger record',ds:'Back-Office client ledger'},
+  {ty:'Notify',nm:'Welcome & credentials',ds:'CRM email template #W-03'},
+  {ty:'Audit',nm:'Write audit event',ds:'Immutable log, 7-yr retention'}],
+ tests:[
+  {g:'Connectivity',n:'IAM token issuance',st:'pass'},{g:'Connectivity',n:'Trading API reachability',st:'pass'},{g:'Connectivity',n:'FIX session logon (35=A)',st:'pass'},{g:'Connectivity',n:'Back-Office SFTP handshake',st:'todo'},
+  {g:'Functional',n:'Account provisioning round-trip',st:'pass'},{g:'Functional',n:'Deposit webhook → CRM balance flag',st:'pass'},{g:'Functional',n:'EOD trade export reconciliation',st:'todo'},{g:'Functional',n:'Leverage tier mapping',st:'fail'},
+  {g:'Resilience',n:'Bridge failover to secondary LP session',st:'todo'},{g:'Resilience',n:'Webhook retry with idempotency key',st:'pass'},{g:'Resilience',n:'Rate-limit back-off (429)',st:'todo'},
+  {g:'Security',n:'Secrets never logged',st:'pass'},{g:'Security',n:'RBAC: dealer cannot alter payment config',st:'pass'},{g:'Security',n:'mTLS certificate expiry alerting',st:'todo'},
+  {g:'Performance',n:'Order routing p95 under 15 ms',st:'todo'},{g:'Performance',n:'1,000 provisioning calls / 10 min',st:'todo'}],
+ golive:[
+  {t:'Architecture sign-off by X-CHASE principal',o:'X-CHASE',d:true},
+  {t:'All P1 integration tests passed',o:'Profi Stack',d:false},
+  {t:'Vendor production credentials issued via secure vault',o:'Vendors',d:false},
+  {t:'Rollback plan rehearsed in staging',o:'Profi Stack',d:false},
+  {t:'Operations team trained on runbooks',o:'Atlas Markets',d:false},
+  {t:'Monitoring alerts routed to on-call rota',o:'Profi Stack',d:true},
+  {t:'Client data migration dry-run reconciled',o:'Atlas Markets',d:false},
+  {t:'Regulatory reporting owner confirmed by client counsel',o:'Atlas Markets',d:false}],
+ audit:[]
+};
+const sys=id=>S.systems.find(s=>s.id===id);
+let current='overview';
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function now(){return new Date().toISOString().slice(11,19)}
+function audit(msg){S.audit.unshift({t:new Date().toISOString().replace('T',' ').slice(0,19),u:'r.haddad',m:msg});}
+['Mandate AM-2026-014 opened','Architecture v3 approved by X-CHASE principal','Vendor shortlist locked (7 providers)','INT-01 promoted to Passed','Credential for Tessera Pay sandbox rotated'].reverse().forEach(audit);
+
+/* ============ SHELL ============ */
+function toast(title,msg,kind=''){const t=document.createElement('div');t.className='toast '+kind;t.innerHTML=`<b>${esc(title)}</b><span class="mut">${esc(msg)}</span>`;document.getElementById('toasts').appendChild(t);setTimeout(()=>{t.style.transition='opacity .3s,transform .3s';t.style.opacity=0;t.style.transform='translateX(20px)';setTimeout(()=>t.remove(),300)},3600)}
+function renderNav(){let g='',h='';VIEWS.forEach(v=>{if(v.grp!==g){g=v.grp;h+=`<div class="grp">${g}</div>`}
+ let st='';if(v.stage!==undefined){const p=S.stageProg[v.stage];st=`<span class="st ${p>=100?'done':p>0?'act':''}"></span>`}
+ h+=`<button data-v="${v.id}" class="${v.id===current?'on':''}"><svg viewBox="0 0 24 24">${ICONS[v.id]}</svg>${v.name}${st}</button>`});
+ const n=document.getElementById('nav');n.innerHTML=h;n.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.v))}
+function renderRail(){const curStage=S.stageProg.findIndex(p=>p<100);document.getElementById('rail').innerHTML=STAGES.map((s,i)=>{const p=S.stageProg[i];return `<button data-i="${i}" class="${p>=100?'done':''} ${i===curStage?'cur':''}" title="${s}: ${p}%"><div class="bar"><i style="transform:scaleX(${p/100})"></i></div><span class="lab">${String(i+1).padStart(2,'0')} ${s}</span></button>`}).join('');
+ document.querySelectorAll('#rail button').forEach(b=>b.onclick=()=>go(STAGE_VIEW[b.dataset.i]))}
+function go(v){current=v;try{location.hash=v}catch(e){}renderNav();document.getElementById('side').classList.remove('open');
+ const c=document.getElementById('canvas');c.scrollTop=0;
+ c.innerHTML=`<div class="sk" style="height:58px;width:46%;margin-bottom:22px"></div><div class="grid g4"><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div></div><div class="sk" style="height:300px;margin-top:16px"></div>`;
+ clearInterval(window._tick);
+ setTimeout(()=>{c.innerHTML=`<div class="view">${R[v]()}</div>`;(A[v]||(()=>{}))()},260)}
+function vh(eb,t,p,acts=''){return `<div class="vh"><div><div class="eyebrow">${eb}</div><h2>${t}</h2><p>${p}</p></div><div class="acts">${acts}</div></div>`}
+function chipFor(s){const m={live:['ok','Connected (sim)'],warn:['warn','Degraded'],pending:['','Pending'],Passed:['ok','Passed'],'In test':['info','In test'],'Latency review':['warn','Latency review'],Configuring:['','Configuring'],pass:['ok','Pass'],fail:['bad','Fail'],todo:['','Not run'],run:['brass','Running']}[s]||['',s];return `<span class="chip ${m[0]}"><span class="dot"></span>${m[1]}</span>`}
+function modal(title,body,foot,wide){const r=document.getElementById('modalRoot');r.innerHTML=`<div class="scrim" id="scrim"><div class="modal ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h4>${title}</h4><button class="x" id="mx" aria-label="Close">×</button></header><div class="bd">${body}</div><footer>${foot||''}</footer></div></div>`;
+ document.getElementById('mx').onclick=closeModal;document.getElementById('scrim').onclick=e=>{if(e.target.id==='scrim')closeModal()};}
+function closeModal(){document.getElementById('modalRoot').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+function overall(){return Math.round(S.stageProg.reduce((a,b)=>a+b,0)/S.stageProg.length)}
+function bump(stage,to){S.stageProg[stage]=Math.max(S.stageProg[stage],Math.min(100,to));renderRail();renderNav()}
+function spark(arr,w=260,h=54,color='#5c1424'){const mx=Math.max(...arr)*1.15,mn=0;const pts=arr.map((v,i)=>[i/(arr.length-1)*w,h-(v-mn)/(mx-mn)*h]);const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');const l=pts[pts.length-1];
+ return `<svg class="spark" viewBox="0 0 ${w} ${h+4}" preserveAspectRatio="none"><path d="${d} L${w} ${h} L0 ${h}Z" fill="${color}" opacity=".1"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.5"/><circle cx="${l[0]}" cy="${l[1]}" r="3" fill="${color}"/></svg>`}
+
+/* ============ ARCH SVG ============ */
+function archSVG(opts={}){const W=900,H=460;let g='';for(let x=0;x<=W;x+=30)g+=`<line class="grid-bg" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;for(let y=0;y<=H;y+=30)g+=`<line class="grid-bg" x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
+ let e='';S.links.forEach(([a,b])=>{const A=sys(a),B=sys(b);if(!A||!B)return;const st=(A.status==='pending'||B.status==='pending')?'off':(A.status==='warn'||B.status==='warn')?'warn':'';const mx=(A.x+B.x)/2;const d=`M${A.x} ${A.y} C ${mx} ${A.y}, ${mx} ${B.y}, ${B.x} ${B.y}`;e+=`<path class="edge" d="${d}"/><path class="flow ${st}" d="${d}"/>`});
+ const col={live:'#3f7a5c',warn:'#a8721f',pending:'#8c8173'};
+ let n='';S.systems.forEach(s=>{n+=`<g class="node ${s.hub?'hub':''}" data-id="${s.id}" transform="translate(${s.x-88},${s.y-28})"><rect width="176" height="56" rx="8"/><circle cx="160" cy="16" r="4" fill="${col[s.status]}">${s.status!=='pending'?'<animate attributeName="opacity" values="1;.35;1" dur="1.8s" repeatCount="indefinite"/>':''}</circle><text class="t" x="14" y="24">${esc(s.name)}</text><text class="s" x="14" y="42">${esc(s.vendor).toUpperCase()}</text></g>`});
+ return `<div class="archwrap"><svg class="arch" viewBox="0 0 ${W} ${H}" role="img" aria-label="System architecture diagram">${g}${e}${n}</svg></div>`}
+function bindArch(onSel){document.querySelectorAll('.arch .node').forEach(el=>el.onclick=()=>{document.querySelectorAll('.arch .node').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');onSel(el.dataset.id)})}
+
+/* ============ VIEWS ============ */
+const R={},A={};
+
+R.overview=()=>{const passed=S.tests.filter(t=>t.st==='pass').length;const live=S.integrations.filter(i=>i.status==='Passed').length;
+return vh('Mandate AM-2026-014','Atlas Markets implementation','An institutional brokerage stack of seven third-party systems, selected under X-CHASE architecture and being connected, tested and documented by Profi Stack.',`<button class="btn" id="ovReport">Export status report</button><button class="btn pri" data-act="go('architecture')">Open blueprint →</button>`)+
+`<div class="grid g4">
+ <div class="card kpi"><div class="v mono">${overall()}%</div><div class="l">Programme completion</div><div class="prog" style="margin-top:12px"><i style="width:${overall()}%"></i></div></div>
+ <div class="card kpi"><div class="v mono">${live}<span class="dim" style="font-size:20px"> / ${S.integrations.length}</span></div><div class="l">Integrations passed</div><div class="d" style="color:var(--ok)">+1 this week</div></div>
+ <div class="card kpi"><div class="v mono">${passed}<span class="dim" style="font-size:20px"> / ${S.tests.length}</span></div><div class="l">Readiness tests passing</div><div class="d" style="color:var(--bad)">1 failing · leverage mapping</div></div>
+ <div class="card kpi"><div class="v mono">T–41</div><div class="l">Days to planned go-live</div><div class="d mut">Target 6 Jan 2027</div></div>
+</div>
+<div class="grid g21" style="margin-top:16px">
+ <div class="card"><h3>Live architecture <span class="r">${chipFor('live')}</span></h3>${archSVG()}<div class="legend"><span><i></i>Simulated data flow</span><span><i style="background:var(--warn)"></i>Degraded</span><span><i style="background:var(--dim)"></i>Not yet connected</span></div></div>
+ <div class="card"><h3>Lifecycle</h3><div class="timeline">${STAGES.map((s,i)=>{const p=S.stageProg[i];const cur=S.stageProg.findIndex(x=>x<100)===i;return `<div class="tl ${p>=100?'done':cur?'cur':''}"><div style="display:flex;justify-content:space-between"><span>${s}</span><span class="mono dim">${p}%</span></div><div class="w">${p>=100?'Complete':cur?'In progress':p>0?'Started':'Not started'}</div></div>`}).join('')}</div></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+ <div class="card"><h3>Requires attention</h3>
+  <div class="chk"><span class="chip bad">P1</span><div class="t">Leverage tier lookup returns null for 2 of 6 CRM tiers<div class="o">Data Mapping · blocking test FN-08</div></div><button class="btn sm" data-act="go('mapping')">Resolve</button></div>
+  <div class="chk"><span class="chip warn">P2</span><div class="t">Bridge p95 latency 18.2 ms against 15 ms target<div class="o">Integrations · INT-04</div></div><button class="btn sm" data-act="go('monitoring')">Inspect</button></div>
+  <div class="chk"><span class="chip">P3</span><div class="t">Back-Office SFTP key awaiting vendor confirmation<div class="o">Integrations · INT-05</div></div><button class="btn sm" data-act="go('integrations')">Open</button></div>
+ </div>
+ <div class="card"><h3>Audit trail <span class="r dim mono" style="font-size:11px">immutable · simulated</span></h3><div class="log" id="ovlog">${S.audit.slice(0,8).map(a=>`<div><span class="dim">${a.t}</span> <span style="color:var(--brass)">${a.u}</span> ${esc(a.m)}</div>`).join('')}</div></div>
+</div>`};
+A.overview=()=>{bindArch(id=>{go('architecture');setTimeout(()=>selectSys(id),400)});document.getElementById('ovReport').onclick=()=>exportReport('status')};
+
+R.mandates=()=>vh('Stage 01','Mandates','Each mandate records the scope X-CHASE has defined and the technology layers Profi Stack is engaged to implement.',`<button class="btn pri" id="newMandate">+ New mandate</button>`)+
+`<div class="card tw"><table class="tbl"><thead><tr><th>Ref</th><th>Institution</th><th>Model</th><th>Systems</th><th>Phase</th><th>Progress</th><th></th></tr></thead><tbody id="mbody">
+${[['AM-2026-014','Atlas Markets – Institutional Brokerage','Turnkey',7,'Integration',overall()],['NC-2026-009','Northcove Prime (fictional)','Single service',3,'Testing',81],['SV-2026-003','Solvane Digital Custody (fictional)','Single service',2,'Architecture',22],['HK-2025-021','Harbor Key Wealth (fictional)','Turnkey',6,'Handed over',100]].map(r=>`<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="mono">${r[3]}</td><td>${chipFor(r[4]==='Handed over'?'Passed':r[4])}</td><td style="width:160px"><div class="prog ${r[5]>=100?'ok':''}"><i style="width:${r[5]}%"></i></div></td><td><button class="btn sm" ${r[0]==='AM-2026-014'?`data-act="go('architecture')"`:`data-act="toast('Demo scope','Only the Atlas Markets mandate is fully modelled in this prototype.','warn')"`}>Open</button></td></tr>`).join('')}
+</tbody></table></div>
+<div class="grid g3" style="margin-top:16px">
+ <div class="card"><h3>Mandate scope</h3><p class="mut" style="margin:0">Launch an institutional FX/CFD brokerage desk with STP execution, card and bank deposits, automated onboarding and daily regulatory datasets.</p></div>
+ <div class="card"><h3>Roles</h3><div class="mut" style="display:grid;gap:6px"><div><b style="color:var(--fg)">X-CHASE</b> · architecture authority, vendor selection</div><div><b style="color:var(--fg)">Profi Stack</b> · integration engineering, testing, documentation</div><div><b style="color:var(--fg)">Atlas Markets</b> · operational owner, data owner</div></div></div>
+ <div class="card"><h3>Constraints</h3><div class="mut" style="display:grid;gap:6px"><div>· No production credentials held in the workbench</div><div>· All vendor calls run against sandboxes</div><div>· Client data mocked until migration rehearsal</div></div></div>
+</div>`;
+A.mandates=()=>{document.getElementById('newMandate').onclick=()=>{modal('New mandate',`<div class="fld"><label for="mi">Institution name</label><input id="mi" value="Example Capital (fictional)"></div><div class="row"><div class="fld"><label for="mt">Engagement model</label><select id="mt"><option>Turnkey</option><option>Single service</option></select></div><div class="fld"><label for="mj">Institution type</label><select id="mj"><option>Retail & CFD Brokerage</option><option>Prime Brokerage</option><option>Digital Asset Venue</option><option>Asset Manager</option></select></div></div><div class="fld"><label for="ms">Scope summary</label><textarea id="ms" rows="3">Integrate selected trading, CRM and payment providers.</textarea></div>`,`<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="mok">Create mandate</button>`);
+ document.getElementById('mok').onclick=()=>{const n=document.getElementById('mi').value||'Untitled';const tr=document.createElement('tr');tr.innerHTML=`<td class="mono">NEW-${Math.floor(Math.random()*900+100)}</td><td>${esc(n)}</td><td>${esc(document.getElementById('mt').value)}</td><td class="mono">0</td><td>${chipFor('Configuring')}</td><td><div class="prog"><i style="width:2%"></i></div></td><td></td>`;document.getElementById('mbody').prepend(tr);audit('Mandate created: '+n);closeModal();toast('Mandate created',n+' added to the register.','ok')}}};
+
+R.architecture=()=>vh('Stage 02','Architecture blueprint','The target operating architecture approved by X-CHASE. Select a system to inspect its interfaces, or add a component to the blueprint.',`<button class="btn" id="exportArch">Export blueprint</button><button class="btn pri" id="addSys">+ Add system</button>`)+
+`<div class="grid g21"><div class="card" style="padding:12px">${archSVG()}<div class="legend" style="padding:0 6px 4px"><span><i></i>Active flow</span><span><i style="background:var(--warn)"></i>Degraded</span><span><i style="background:var(--dim)"></i>Planned</span><span class="dim">Click a node for detail</span></div></div>
+<div class="card" id="sysDetail"><h3>System detail</h3><p class="mut">Select a node in the diagram.</p></div></div>
+<div class="card tw" style="margin-top:16px"><h3>Interface register</h3><table class="tbl"><thead><tr><th>From</th><th>To</th><th>Protocol</th><th>Pattern</th><th>Status</th></tr></thead><tbody>${S.links.map(([a,b])=>{const A=sys(a),B=sys(b);const it=S.integrations.find(i=>(i.from===a&&i.to===b)||(i.from===b&&i.to===a));return `<tr><td>${A.name}</td><td>${B.name}</td><td class="mono">${it?it.proto:B.proto.split(' ')[0]}</td><td class="mut">${it?it.name:'Planned interface'}</td><td>${chipFor(it?it.status:'pending')}</td></tr>`}).join('')}</tbody></table></div>`;
+function selectSys(id){const s=sys(id);if(!s)return;const el=document.getElementById('sysDetail');if(!el)return;document.querySelectorAll('.arch .node').forEach(x=>x.classList.toggle('sel',x.dataset.id===id));const ints=S.integrations.filter(i=>i.from===id||i.to===id);
+ el.innerHTML=`<h3>${esc(s.cat)} <span class="r">${chipFor(s.status)}</span></h3><div style="font:600 24px var(--f-disp)">${esc(s.name)}</div><div class="mut mono" style="font-size:12px;margin-bottom:14px">${esc(s.vendor)} · ${esc(s.proto)}</div>
+ <table class="tbl"><tbody><tr><td class="dim">Environment</td><td class="mono">sandbox-eu-2</td></tr><tr><td class="dim">Auth</td><td class="mono">${s.id==='iam'?'OIDC issuer':'Vault ref ••••'+s.id.toUpperCase()}</td></tr><tr><td class="dim">Data owner</td><td>Atlas Markets</td></tr><tr><td class="dim">Resilience</td><td>Active / passive, RTO 30 min</td></tr></tbody></table>
+ <div style="margin-top:14px" class="dim mono" >INTERFACES (${ints.length})</div>${ints.map(i=>`<div class="chk" style="padding:8px 0"><div class="t">${i.name}<div class="o">${i.id} · ${i.proto}</div></div>${chipFor(i.status)}</div>`).join('')||'<p class="mut">No configured interfaces yet.</p>'}
+ <div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-act="go('integrations')">Integrations</button><button class="btn sm" id="pingSys">Ping (simulated)</button></div>`;
+ document.getElementById('pingSys').onclick=()=>{toast('Ping '+s.name,s.status==='pending'?'No endpoint configured yet.':'Sandbox responded in '+(20+Math.random()*60|0)+' ms (simulated).',s.status==='pending'?'warn':'ok')}}
+A.architecture=()=>{bindArch(selectSys);selectSys('trd');document.getElementById('exportArch').onclick=()=>exportReport('arch');
+ document.getElementById('addSys').onclick=()=>{modal('Add system to blueprint',`<div class="row"><div class="fld"><label for="an">System name</label><input id="an" value="Digital Asset Custody"></div><div class="fld"><label for="ac">Category</label><select id="ac"><option>Digital Assets</option><option>Risk & Dealing</option><option>Core Banking</option><option>Market Data</option></select></div></div>
+ <div class="row"><div class="fld"><label for="av">Provider (from shortlist)</label><select id="av">${S.providers.map(p=>`<option>${p.n}</option>`).join('')}</select></div><div class="fld"><label for="ap">Protocol</label><select id="ap"><option>REST + Webhooks</option><option>FIX 4.4</option><option>gRPC</option><option>Event stream</option></select></div></div>
+ <div class="fld"><label>Connect to</label><div class="row" id="aconn">${S.systems.map(s=>`<label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;min-width:0;font-size:13px"><input type="checkbox" value="${s.id}" style="width:auto" ${s.id==='bo'||s.id==='iam'?'checked':''}>${s.name}</label>`).join('')}</div></div>`,`<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="aok">Add to blueprint</button>`);
+ const vs=document.getElementById('av');vs.value='Vaultmere Custody';
+ document.getElementById('aok').onclick=()=>{const id='x'+Date.now();const pos=[[150,40],[750,60],[300,440],[600,440]];const used=S.systems.length-7;const p=pos[used%4];
+  S.systems.push({id,name:document.getElementById('an').value||'New system',cat:document.getElementById('ac').value,vendor:vs.value,x:p[0],y:Math.min(p[1],425),status:'pending',proto:document.getElementById('ap').value});
+  [...document.querySelectorAll('#aconn input:checked')].forEach(c=>S.links.push([id,c.value]));audit('System added to blueprint: '+vs.value);closeModal();go('architecture');toast('System added','Blueprint updated to v3.1 (draft). Pending X-CHASE approval.','ok')}}};
+
+R.vendors=()=>vh('Stage 03','Vendor evaluation','A fictional provider directory scored against the mandate. X-CHASE makes the selection; the workbench records evidence for each decision.','<button class="btn" id="cmpBtn">Compare shortlisted</button>')+
+`<div class="filters"><input id="pq" placeholder="Search providers or categories" aria-label="Search providers"><select id="pc" aria-label="Category"><option value="">All categories</option>${[...new Set(S.providers.map(p=>p.c))].map(c=>`<option>${c}</option>`).join('')}</select><div class="seg" id="psh"><button data-v="all" class="on">All</button><button data-v="sh">Shortlisted</button></div><span class="dim mono" id="pcount" style="font-size:12px"></span></div>
+<div class="prov" id="plist"></div>`;
+function pscore(p){return Math.round(p.api*.3+p.sec*.3+p.fit*.3+p.cost*.1)}
+A.vendors=()=>{let f='all';const draw=()=>{const q=document.getElementById('pq').value.toLowerCase(),c=document.getElementById('pc').value;const L=S.providers.filter(p=>(!q||(p.n+p.c+p.reg).toLowerCase().includes(q))&&(!c||p.c===c)&&(f==='all'||p.sh));
+ document.getElementById('pcount').textContent=L.length+' of '+S.providers.length;
+ document.getElementById('plist').innerHTML=L.length?L.map(p=>`<div class="pcard ${p.sh?'short':''}"><div class="hd"><div class="lg">${p.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style="flex:1;min-width:0"><div style="font-weight:500">${p.n}</div><div class="dim" style="font-size:12px">${p.c} · ${p.reg}</div></div><div class="mono" style="font:500 26px var(--f-disp);color:var(--brass)">${pscore(p)}</div></div>
+ ${[['API maturity',p.api],['Security posture',p.sec],['Mandate fit',p.fit],['Commercials',p.cost]].map(([l,v])=>`<div class="score"><span>${l}</span><div class="prog"><i style="width:${v}%"></i></div><span class="mono">${v}</span></div>`).join('')}
+ <div style="display:flex;gap:8px;margin-top:4px"><button class="btn sm" data-sh="${p.id}">${p.sh?'★ Shortlisted':'☆ Shortlist'}</button><button class="btn sm" data-dd="${p.id}">Due diligence</button></div></div>`).join(''):'<div class="empty card">No providers match. Clear the search or change the category.</div>';
+ document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const p=S.providers.find(x=>x.id==b.dataset.sh);p.sh=!p.sh;audit((p.sh?'Shortlisted ':'Removed from shortlist ')+p.n);toast(p.sh?'Added to shortlist':'Removed from shortlist',p.n,p.sh?'ok':'');draw()});
+ document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const p=S.providers.find(x=>x.id==b.dataset.dd);modal(p.n+' · due diligence',`<p class="mut" style="margin-top:0">Fictional provider. Evidence items below are illustrative placeholders for the questionnaire Profi Stack would run on X-CHASE's behalf.</p><table class="tbl"><tbody>${[['API documentation','OpenAPI 3.1 spec reviewed','pass'],['Sandbox access','Provisioned, masked keys','pass'],['Rate limits','600 req/min documented','pass'],['Webhook signing','HMAC-SHA256','pass'],['Data residency','EU region available','pass'],['Security attestations','Requested from vendor; not verified here','todo'],['Exit / data export','Bulk export via SFTP','pass']].map(r=>`<tr><td>${r[0]}</td><td class="mut">${r[1]}</td><td>${chipFor(r[2])}</td></tr>`).join('')}</tbody></table>`,`<button class="btn" data-act="closeModal()">Close</button>`)})};
+ document.getElementById('pq').oninput=draw;document.getElementById('pc').onchange=draw;document.querySelectorAll('#psh button').forEach(b=>b.onclick=()=>{f=b.dataset.v;document.querySelectorAll('#psh button').forEach(x=>x.classList.toggle('on',x===b));draw()});draw();
+ document.getElementById('cmpBtn').onclick=()=>{const L=S.providers.filter(p=>p.sh);modal('Shortlist comparison',`<div class="tw"><table class="tbl"><thead><tr><th>Provider</th><th>Category</th><th>API</th><th>Security</th><th>Fit</th><th>Cost</th><th>Weighted</th></tr></thead><tbody>${L.sort((a,b)=>pscore(b)-pscore(a)).map(p=>`<tr><td>${p.n}</td><td class="mut">${p.c}</td><td class="mono">${p.api}</td><td class="mono">${p.sec}</td><td class="mono">${p.fit}</td><td class="mono">${p.cost}</td><td class="mono" style="color:var(--brass2)">${pscore(p)}</td></tr>`).join('')}</tbody></table></div><p class="dim" style="font-size:12px">Weights: API 30% · Security 30% · Fit 30% · Commercials 10%. Final selection rests with X-CHASE.</p>`,`<button class="btn pri" data-act="closeModal();bump(2,100)">Record decision</button>`,true)}};
+
+R.integrations=()=>vh('Stage 04','Integrations','Configure each interface, then send simulated requests against mocked vendor sandboxes. No external APIs are called from this prototype.','<button class="btn pri" id="newInt">+ Configure integration</button>')+
+`<div class="card tw"><table class="tbl"><thead><tr><th>ID</th><th>Interface</th><th>Direction</th><th>Protocol</th><th>Auth</th><th style="width:140px">Build</th><th>Status</th><th></th></tr></thead><tbody id="ibody">${S.integrations.map(i=>`<tr><td class="mono">${i.id}</td><td>${i.name}</td><td class="mut">${i.dir}</td><td class="mono">${i.proto}</td><td class="mut" style="font-size:12px">${i.auth}</td><td><div class="prog ${i.prog>=100?'ok':''}"><i style="width:${i.prog}%"></i></div></td><td>${chipFor(i.status)}</td><td><button class="btn sm" data-try="${i.id}">Test call</button></td></tr>`).join('')}</tbody></table></div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>API console <span class="r" id="consoleTag"><span class="chip">idle</span></span></h3>
+<div class="row" style="margin-bottom:10px"><select id="cint" aria-label="Integration">${S.integrations.map(i=>`<option value="${i.id}">${i.id} · ${i.name}</option>`).join('')}</select><div class="seg" id="cmode" style="flex:0 0 auto;min-width:0"><button data-m="ok" class="on">Success</button><button data-m="err">Inject error</button></div><button class="btn pri" id="csend" style="flex:0 0 auto;min-width:0">Send ▸</button></div>
+<div class="dim mono" style="font-size:11px;margin-bottom:6px">REQUEST</div><pre class="code" id="creq"></pre></div>
+<div class="card"><h3>Response <span class="r mono dim" id="cmeta" style="font-size:11px"></span></h3><div id="cflow" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font:11px var(--f-mono);color:var(--dim)"></div><pre class="code" id="cres"><span class="c">// Send a request to see a simulated response</span></pre></div></div>`;
+function reqFor(i){const b={'INT-01':`{\n  <span class="k">"login_id"</span>: <span class="s">"AM-100482"</span>,\n  <span class="k">"name"</span>: <span class="s">"DEMO CLIENT LTD"</span>,\n  <span class="k">"group"</span>: <span class="s">"inst\\\\ecn-usd"</span>,\n  <span class="k">"leverage"</span>: <span class="n">50</span>,\n  <span class="k">"currency"</span>: <span class="s">"USD"</span>\n}`,'INT-03':`{\n  <span class="k">"event"</span>: <span class="s">"deposit.settled"</span>,\n  <span class="k">"reference"</span>: <span class="s">"DEMO-TX-7781"</span>,\n  <span class="k">"amount"</span>: <span class="s">"0.00 (masked)"</span>,\n  <span class="k">"client_ref"</span>: <span class="s">"AM-100482"</span>\n}`}[i.id]||`{\n  <span class="k">"batch_id"</span>: <span class="s">"DEMO-${i.id}-001"</span>,\n  <span class="k">"records"</span>: <span class="n">25</span>,\n  <span class="k">"mode"</span>: <span class="s">"sandbox"</span>\n}`;
+ if(i.proto==='FIX 4.4')return `<span class="c">// FIX 4.4 · simulated session ATLAS-UAT → BRIDGE-UAT</span>\n8=FIX.4.4|35=D|49=ATLAS_UAT|56=BRIDGE_UAT|\n11=DEMO-ORD-0091|55=EURUSD|54=1|38=100000|\n40=1|60=20261126-12:44:10.221|10=128|`;
+ return `<span class="k">${i.ep.split(' ')[0]}</span> https://sandbox.${sys(i.to).vendor.toLowerCase().replace(/\s/g,'-')}.example${i.ep.split(' ')[1]||''}\n<span class="c">Authorization: Bearer ••••••••••••a91f   (masked demo token)\nIdempotency-Key: 6f2e-demo-${i.id.toLowerCase()}\nX-Request-Id: wb-${Date.now().toString(36)}</span>\n\n${b}`}
+A.integrations=()=>{let mode='ok';const sel=document.getElementById('cint');const upd=()=>{document.getElementById('creq').innerHTML=reqFor(S.integrations.find(i=>i.id===sel.value))};sel.onchange=upd;upd();
+ document.querySelectorAll('#cmode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#cmode button').forEach(x=>x.classList.toggle('on',x===b))});
+ document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{sel.value=b.dataset.try;upd();send()});
+ const send=()=>{const i=S.integrations.find(x=>x.id===sel.value);const A=sys(i.from),B=sys(i.to);const tag=document.getElementById('consoleTag'),res=document.getElementById('cres'),fl=document.getElementById('cflow');
+  tag.innerHTML=chipFor('run');res.innerHTML='<span class="c">// awaiting simulated response…</span>';
+  const steps=[A.name,'Workbench gateway',B.name];let k=0;fl.innerHTML='';const tickF=setInterval(()=>{fl.innerHTML=steps.map((s,j)=>`<span style="color:${j<=k?'var(--brass2)':'var(--dim)'}">${s}</span>`).join(' <span style="color:var(--brass)">→</span> ');k++;if(k>2)clearInterval(tickF)},180);
+  const ms=mode==='ok'?(40+Math.random()*120|0):(900+Math.random()*400|0);
+  setTimeout(()=>{if(mode==='ok'){const fix=i.proto==='FIX 4.4';res.innerHTML=fix?`<span class="c">// ExecutionReport (simulated)</span>\n8=FIX.4.4|35=8|39=2|150=F|11=DEMO-ORD-0091|\n55=EURUSD|32=100000|31=<span class="n">1.0xxx</span> (masked)|10=044|`:`<span class="n">HTTP/1.1 ${i.ep.startsWith('POST')?'201 Created':'200 OK'}</span>\n<span class="c">x-request-id: wb-${Date.now().toString(36)}\nx-sandbox: true</span>\n\n{\n  <span class="k">"status"</span>: <span class="s">"accepted"</span>,\n  <span class="k">"id"</span>: <span class="s">"SIM-${Math.random().toString(36).slice(2,8).toUpperCase()}"</span>,\n  <span class="k">"environment"</span>: <span class="s">"sandbox"</span>,\n  <span class="k">"note"</span>: <span class="s">"Simulated response. No external system contacted."</span>\n}`;
+   tag.innerHTML=chipFor('pass');document.getElementById('cmeta').textContent=ms+' ms · '+now();toast('Request succeeded',i.id+' returned in '+ms+' ms (simulated).','ok');audit('Test call '+i.id+' succeeded');if(i.prog<100){i.prog=Math.min(100,i.prog+5)}}
+  else{res.innerHTML=`<span style="color:var(--bad)">HTTP/1.1 422 Unprocessable Entity</span>\n\n{\n  <span class="k">"error"</span>: <span class="s">"VALIDATION_FAILED"</span>,\n  <span class="k">"field"</span>: <span class="s">"leverage"</span>,\n  <span class="k">"message"</span>: <span class="s">"Value 'TIER_X' has no mapping in group policy"</span>,\n  <span class="k">"retryable"</span>: <span class="n">false</span>\n}\n<span class="c">// Workbench: routed to dead-letter queue DLQ-${i.id}; alert raised.</span>`;tag.innerHTML=chipFor('fail');document.getElementById('cmeta').textContent=ms+' ms · '+now();toast('Request failed','422 from '+B.name+'. Payload sent to dead-letter queue.','bad');audit('Test call '+i.id+' failed (422) – DLQ')}},ms>800?1100:550)};
+ document.getElementById('csend').onclick=send;
+ document.getElementById('newInt').onclick=()=>configureIntegration()};
+function configureIntegration(){let step=1;const opts=S.systems.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+ const body=()=>`<div style="display:flex;gap:8px;margin-bottom:18px">${['Endpoints','Authentication','Policies'].map((s,i)=>`<div style="flex:1"><div class="prog"><i style="width:${i<step?100:0}%"></i></div><div class="mono" style="font-size:10.5px;margin-top:6px;color:${i<step?'var(--brass2)':'var(--dim)'}">${i+1}. ${s.toUpperCase()}</div></div>`).join('')}</div>
+ <div ${step!==1?'hidden':''}><div class="row"><div class="fld"><label for="cf">Source system</label><select id="cf">${opts}</select></div><div class="fld"><label for="ct">Target system</label><select id="ct">${opts}</select></div></div><div class="fld"><label for="cn">Interface name</label><input id="cn" value="Margin call notifications"></div><div class="row"><div class="fld"><label for="cp">Protocol</label><select id="cp"><option>REST</option><option>Webhook</option><option>FIX 4.4</option><option>Event stream</option><option>SFTP</option></select></div><div class="fld"><label for="ce">Endpoint</label><input id="ce" value="POST /v1/notifications"></div></div></div>
+ <div ${step!==2?'hidden':''}><div class="fld"><label for="ca">Method</label><select id="ca"><option>OAuth 2.0 client credentials</option><option>mTLS</option><option>HMAC-SHA256</option><option>API key (vault reference)</option></select></div><div class="fld"><label for="ck">Credential reference</label><input id="ck" value="vault://atlas/uat/crm-notify" ></div><div class="fld"><label>Client secret</label><input value="••••••••••••••••••••" disabled></div><p class="dim" style="font-size:12px">Secrets are referenced from a vault, never stored or displayed in the workbench. Values shown are masked placeholders.</p></div>
+ <div ${step!==3?'hidden':''}><div class="row"><div class="fld"><label for="cr">Retry policy</label><select id="cr"><option>Exponential · 5 attempts</option><option>Fixed · 3 attempts</option><option>None</option></select></div><div class="fld"><label for="cti">Timeout</label><select id="cti"><option>5 s</option><option>10 s</option><option>30 s</option></select></div></div><div class="row"><div class="fld"><label for="cd">On failure</label><select id="cd"><option>Dead-letter queue + alert</option><option>Alert only</option></select></div><div class="fld"><label for="cl">Audit logging</label><select id="cl"><option>Full metadata, payload hashed</option><option>Metadata only</option></select></div></div></div>`;
+ const foot=()=>`<span class="dim mono" style="font-size:11px;margin-right:auto">STEP ${step} / 3</span>${step>1?'<button class="btn" id="cb">Back</button>':''}<button class="btn pri" id="cnx">${step<3?'Continue':'Save integration'}</button>`;
+ let vals={};const keep=()=>{document.querySelectorAll('#modalRoot input,#modalRoot select').forEach(e=>{if(e.id)vals[e.id]=e.value})};
+ const render=()=>{modal('Configure integration',body(),foot());Object.entries(vals).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.value=v});if(!vals.ct)document.getElementById('ct').value='trd';if(!vals.cf)document.getElementById('cf').value='crm';
+  const b=document.getElementById('cb');if(b)b.onclick=()=>{keep();step--;render()};
+  document.getElementById('cnx').onclick=()=>{keep();if(step<3){step++;render();return}
+   if(vals.cf===vals.ct){toast('Check endpoints','Source and target must be different systems.','bad');return}
+   const id='INT-'+String(S.integrations.length+1).padStart(2,'0');S.integrations.push({id,from:vals.cf,to:vals.ct,name:vals.cn||'New interface',dir:sys(vals.cf).name+' → '+sys(vals.ct).name,proto:vals.cp,auth:vals.ca,prog:10,status:'Configuring',ep:vals.ce||'POST /'});
+   if(!S.links.some(l=>(l[0]===vals.cf&&l[1]===vals.ct)||(l[1]===vals.cf&&l[0]===vals.ct)))S.links.push([vals.cf,vals.ct]);
+   audit('Integration configured: '+id+' '+vals.cn);closeModal();go('integrations');toast('Integration saved',id+' added. Run a test call to validate.','ok')}};render()}
+
+R.mapping=()=>vh('Stage 05','Data mapping','Field-level mapping for INT-01: CRM client record → Trading Platform account. Transformations run against a masked sample record.','<button class="btn" id="addMap">+ Add field</button><button class="btn pri" id="valMap">Validate mapping</button>')+
+`<div class="grid g21"><div class="card tw"><h3>CRM client <span style="color:var(--brass)">→</span> Trading account <span class="r" id="mapstat"></span></h3><div class="map" id="map" style="min-width:540px"></div></div>
+<div class="card"><h3>Sample transform preview</h3><div class="dim mono" style="font-size:11px">SOURCE (masked)</div><pre class="code" style="margin:6px 0 12px">{
+  <span class="k">"client"</span>: { <span class="k">"id"</span>: <span class="s">"AM-100482"</span>,
+    <span class="k">"legal_name"</span>: <span class="s">" demo client ltd "</span>,
+    <span class="k">"email"</span>: <span class="s">"Ops@Demo.example"</span>,
+    <span class="k">"country_iso2"</span>: <span class="s">"AE"</span> },
+  <span class="k">"account"</span>: { <span class="k">"leverage_tier"</span>: <span class="s">"PRO_2"</span> }
+}</pre><div class="dim mono" style="font-size:11px">TARGET</div><pre class="code" id="mapout" style="margin-top:6px"></pre></div></div>
+<div class="card" style="margin-top:16px"><h3>Sync schedule</h3><div class="grid g3"><div><div class="dim mono" style="font-size:11px">MODE</div><div>Event-driven (webhook) + nightly full reconcile 02:00 GST</div></div><div><div class="dim mono" style="font-size:11px">CONFLICT RULE</div><div>CRM is system of record for identity; Trading for balances</div></div><div><div class="dim mono" style="font-size:11px">LOOKUP: LEVERAGE TIERS</div><div class="mono" style="font-size:12px">RETAIL→30 · PRO_1→100 · PRO_2→<span id="lkp" style="color:var(--bad)">unmapped</span></div></div></div></div>`;
+const TF=['Direct','Trim + Upper','Lowercase','ISO-3166 α2→α3','Enum map','Lookup table','ISO-8601 → Unix','Nullable'];
+A.mapping=()=>{const draw=()=>{const ok=S.mapping.filter(m=>m.ok).length;document.getElementById('mapstat').innerHTML=`<span class="chip ${ok===S.mapping.length?'ok':'warn'}">${ok}/${S.mapping.length} valid</span>`;
+ document.getElementById('map').innerHTML=`<div class="h mh">Source field</div><div class="h mh">Transform</div><div class="h mh">Target field</div><div class="h mh">Check</div>`+S.mapping.map((m,i)=>`<div><span class="fieldtag">${m.s}</span></div><div class="arrow">→<select data-tf="${i}" aria-label="Transform for ${m.s}">${TF.map(t=>`<option ${t===m.tf?'selected':''}>${t}</option>`).join('')}</select></div><div><span class="fieldtag" style="border-color:${m.ok?'var(--line)':'rgba(168,53,43,.5)'}">${m.t}</span></div><div>${m.ok?chipFor('pass'):`<button class="btn sm" data-fix="${i}">Fix</button>`}</div>`).join('');
+ document.getElementById('mapout').innerHTML=`{\n  <span class="k">"login_id"</span>: <span class="s">"AM-100482"</span>,\n  <span class="k">"name"</span>: <span class="s">"DEMO CLIENT LTD"</span>,\n  <span class="k">"email"</span>: <span class="s">"ops@demo.example"</span>,\n  <span class="k">"country"</span>: <span class="s">"ARE"</span>,\n  <span class="k">"leverage"</span>: ${S.mapping[6].ok?'<span class="n">200</span>':'<span style="color:var(--bad)">null  ⚠ no lookup</span>'},\n  <span class="k">"agent_account"</span>: ${S.mapping[9].ok?'<span class="n">null</span>':'<span style="color:var(--bad)">undefined ⚠</span>'}\n}`;
+ document.getElementById('lkp').textContent=S.mapping[6].ok?'200':'unmapped';document.getElementById('lkp').style.color=S.mapping[6].ok?'var(--ok)':'var(--bad)';
+ document.querySelectorAll('[data-tf]').forEach(s=>s.onchange=()=>{S.mapping[s.dataset.tf].tf=s.value;toast('Transform updated',S.mapping[s.dataset.tf].s+' → '+s.value)});
+ document.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>{const m=S.mapping[b.dataset.fix];modal('Resolve mapping · '+m.s,m.s.includes('leverage')?`<p class="mut" style="margin-top:0">Two CRM tiers have no trading-group equivalent. Add the missing rows to the lookup table.</p><table class="tbl"><thead><tr><th>CRM tier</th><th>Trading leverage</th></tr></thead><tbody><tr><td class="mono">RETAIL</td><td class="mono">30</td></tr><tr><td class="mono">PRO_1</td><td class="mono">100</td></tr><tr><td class="mono">PRO_2</td><td><input id="l1" value="200" style="width:100px"></td></tr><tr><td class="mono">INST</td><td><input id="l2" value="100" style="width:100px"></td></tr></tbody></table>`:`<p class="mut" style="margin-top:0">Introducing-broker reference is optional in CRM. Set a default when it is missing.</p><div class="fld"><label for="l1">Default when empty</label><select id="l1"><option>null</option><option>House account 0</option></select></div>`,`<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="lok">Apply</button>`);
+  document.getElementById('lok').onclick=()=>{m.ok=true;audit('Mapping resolved: '+m.s);closeModal();draw();toast('Mapping resolved',m.s+' now validates.','ok')}})};
+ draw();
+ document.getElementById('valMap').onclick=()=>{const bad=S.mapping.filter(m=>!m.ok);if(bad.length){toast('Validation failed',bad.length+' field(s) need attention: '+bad.map(b=>b.s).join(', '),'bad')}else{toast('Mapping valid','All fields transform cleanly against the sample record.','ok');bump(4,100);const t=S.tests.find(t=>t.n==='Leverage tier mapping');t.st='pass';audit('Mapping INT-01 validated')}};
+ document.getElementById('addMap').onclick=()=>{modal('Add field mapping',`<div class="row"><div class="fld"><label for="fs">Source field</label><input id="fs" value="client.phone_e164"></div><div class="fld"><label for="ft">Target field</label><input id="ft" value="phone"></div></div><div class="fld"><label for="ftf">Transform</label><select id="ftf">${TF.map(t=>`<option>${t}</option>`).join('')}</select></div>`,`<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="fok">Add</button>`);document.getElementById('fok').onclick=()=>{S.mapping.push({s:document.getElementById('fs').value,t:document.getElementById('ft').value,tf:document.getElementById('ftf').value,ok:true});closeModal();draw();toast('Field added','Mapping now has '+S.mapping.length+' fields.','ok')}}};
+
+R.workflow=()=>vh('Automation','Workflow designer','Client onboarding automation across CRM, Trading and Back-Office. Select a step to edit it, add steps, then run a simulated execution.','<button class="btn" id="wfFail">Simulate failure</button><button class="btn pri" id="wfRun">▸ Run simulation</button>')+
+`<div class="wf"><div class="wfrow" id="wfrow"></div></div>
+<div class="grid g2" style="margin-top:16px"><div class="card" id="wfDetail"><h3>Step</h3><p class="mut">Select a step.</p></div><div class="card"><h3>Execution log</h3><div class="log" id="wflog"><div class="dim">No runs yet in this session.</div></div></div></div>`;
+A.workflow=()=>{let sel=0;const row=document.getElementById('wfrow');
+ const draw=()=>{row.innerHTML=S.workflow.map((n,i)=>`${i?'<div class="wlink" data-l="'+i+'"></div>':''}<div class="wnode ${i===sel?'sel':''}" data-n="${i}" tabindex="0"><div class="ty">${n.ty}</div><div class="nm">${esc(n.nm)}</div><div class="ds">${esc(n.ds)}</div></div>`).join('')+`<button class="wadd" id="wadd" aria-label="Add step">+</button>`;
+  row.querySelectorAll('.wnode').forEach(el=>el.onclick=()=>{sel=+el.dataset.n;draw();detail()});document.getElementById('wadd').onclick=()=>{S.workflow.push({ty:'Action',nm:'New step',ds:'Configure this step'});sel=S.workflow.length-1;draw();detail();toast('Step added','Edit the new step on the left.')}};
+ const detail=()=>{const n=S.workflow[sel];document.getElementById('wfDetail').innerHTML=`<h3>Step ${sel+1}</h3><div class="row"><div class="fld"><label for="wt">Type</label><select id="wt">${['Trigger','Validate','Action','Notify','Audit','Wait'].map(t=>`<option ${t===n.ty?'selected':''}>${t}</option>`).join('')}</select></div><div class="fld"><label for="wn">Name</label><input id="wn" value="${esc(n.nm)}"></div></div><div class="fld"><label for="wd">Configuration</label><input id="wd" value="${esc(n.ds)}"></div><div style="display:flex;gap:8px"><button class="btn pri sm" id="wsave">Save step</button>${sel>0?'<button class="btn sm" id="wdel">Remove</button>':''}</div>`;
+  document.getElementById('wsave').onclick=()=>{n.ty=wt.value;n.nm=wn.value;n.ds=wd.value;draw();toast('Step saved',n.nm,'ok')};const d=document.getElementById('wdel');if(d)d.onclick=()=>{S.workflow.splice(sel,1);sel=0;draw();detail()}};
+ draw();detail();
+ const run=fail=>{const log=document.getElementById('wflog');log.innerHTML='';const id='RUN-'+Math.random().toString(36).slice(2,7).toUpperCase();const failAt=fail?2:-1;let i=0;
+  const line=(t,c='')=>{log.innerHTML+=`<div><span class="dim">${now()}</span> <span style="color:${c||'var(--fg)'}">${esc(t)}</span></div>`;log.scrollTop=1e6};line(id+' started · trigger: sample KYC approval (masked)','var(--brass2)');
+  document.querySelectorAll('.wnode').forEach(n=>n.classList.remove('ok','fail','run'));
+  const stepF=()=>{if(i>=S.workflow.length){line(id+' completed · '+S.workflow.length+' steps','var(--ok)');toast('Workflow completed',id+' ran end-to-end in sandbox.','ok');audit('Workflow '+id+' completed');return}
+   const el=document.querySelector(`.wnode[data-n="${i}"]`),lk=document.querySelector(`.wlink[data-l="${i}"]`);if(lk)lk.classList.add('live');el.classList.add('run');
+   setTimeout(()=>{el.classList.remove('run');if(lk)lk.classList.remove('live');if(i===failAt){el.classList.add('fail');line('✕ '+S.workflow[i].nm+' · 503 from Trading sandbox','var(--bad)');line('↻ retry 1/5 scheduled in 2 s (exponential back-off)','var(--warn)');line('Compensation: CRM status reverted to PENDING_PROVISION','var(--warn)');toast('Workflow halted','Step '+(i+1)+' failed. Retry scheduled, no partial state left.','bad');audit('Workflow '+id+' failed at step '+(i+1));return}
+    el.classList.add('ok');line('✓ '+S.workflow[i].nm+' · '+(30+Math.random()*90|0)+' ms','var(--ok)');i++;stepF()},650)};stepF()};
+ document.getElementById('wfRun').onclick=()=>run(false);document.getElementById('wfFail').onclick=()=>run(true)};
+
+R.testing=()=>{const c=k=>S.tests.filter(t=>t.st===k).length;return vh('Stage 06','Testing & readiness','Automated readiness suite across connectivity, function, resilience, security and performance. All runs execute against simulated sandboxes.','<button class="btn" id="tReport">Export test report</button><button class="btn pri" id="tRun">▸ Run full suite</button>')+
+`<div class="grid g4"><div class="card kpi"><div class="v mono" id="tp" style="color:var(--ok)">${c('pass')}</div><div class="l">Passing</div></div><div class="card kpi"><div class="v mono" id="tf" style="color:var(--bad)">${c('fail')}</div><div class="l">Failing</div></div><div class="card kpi"><div class="v mono" id="tn">${c('todo')}</div><div class="l">Not run</div></div><div class="card kpi"><div class="v mono" id="tr">${Math.round(c('pass')/S.tests.length*100)}%</div><div class="l">Readiness score</div><div class="prog" style="margin-top:10px"><i id="trb" style="width:${c('pass')/S.tests.length*100}%"></i></div></div></div>
+<div class="card tw" style="margin-top:16px"><table class="tbl"><thead><tr><th>Suite</th><th>Test case</th><th>Status</th><th>Duration</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>`};
+A.testing=()=>{const draw=()=>{document.getElementById('tbody').innerHTML=S.tests.map((t,i)=>`<tr><td class="mono dim" style="font-size:12px">${t.g.toUpperCase()}</td><td>${t.n}</td><td>${chipFor(t.st)}</td><td class="mono dim">${t.ms?t.ms+' ms':'—'}</td><td><button class="btn sm" data-ti="${i}">${t.st==='fail'?'Details':'Run'}</button></td></tr>`).join('');
+ const c=k=>S.tests.filter(t=>t.st===k).length;tp.textContent=c('pass');tf.textContent=c('fail');tn.textContent=c('todo');const r=Math.round(c('pass')/S.tests.length*100);tr.textContent=r+'%';trb.style.width=r+'%';bump(5,r);
+ document.querySelectorAll('[data-ti]').forEach(b=>b.onclick=()=>{const t=S.tests[b.dataset.ti];if(t.st==='fail'){modal('Test failure · '+t.n,`<pre class="code">ASSERT target.leverage IS NOT NULL\n  <span style="color:var(--bad)">✕ got null for tier "PRO_2"</span>\n  at mapping INT-01 › account.leverage_tier\n\n<span class="c">// Root cause: lookup table incomplete. Resolve in Data Mapping.</span></pre>`,`<button class="btn" data-act="closeModal()">Close</button><button class="btn pri" data-act="closeModal();go('mapping')">Open Data Mapping</button>`);return}one(+b.dataset.ti,()=>{draw()})})};
+ const one=(i,cb)=>{const t=S.tests[i];t.st='run';draw();setTimeout(()=>{t.ms=20+Math.random()*400|0;t.st=(t.n==='Leverage tier mapping'&&!S.mapping[6].ok)?'fail':'pass';if(t.n.includes('p95')&&Math.random()<.0)t.st='fail';cb&&cb()},420)};
+ draw();
+ document.getElementById('tRun').onclick=()=>{const btn=document.getElementById('tRun');btn.disabled=true;let i=0;const nxt=()=>{if(i>=S.tests.length){btn.disabled=false;const f=S.tests.filter(t=>t.st==='fail').length;toast(f?'Suite finished with failures':'Suite passed',f?f+' failing test(s) block go-live.':'All '+S.tests.length+' tests passing.',f?'bad':'ok');audit('Readiness suite run: '+(S.tests.length-f)+'/'+S.tests.length+' pass');return}one(i++,()=>{draw();nxt()})};nxt()};
+ document.getElementById('tReport').onclick=()=>exportReport('tests')};
+
+R.golive=()=>{const d=S.golive.filter(g=>g.d).length;const tp=S.tests.filter(t=>t.st==='pass').length/S.tests.length;const score=Math.round((d/S.golive.length)*60+tp*40);return vh('Stage 07','Go-live management','Readiness gate and cutover runbook. Go-live requires every gate item signed off and the readiness suite fully green.','<button class="btn pri" id="glBtn">Request go/no-go</button>')+
+`<div class="grid g21"><div class="card"><h3>Readiness gate <span class="r mono dim" style="font-size:11px" id="glc">${d}/${S.golive.length} signed off</span></h3><div id="glist">${S.golive.map((g,i)=>`<label class="chk"><input type="checkbox" data-g="${i}" ${g.d?'checked':''}><div class="t">${g.t}<div class="o">Owner · ${g.o}</div></div></label>`).join('')}</div></div>
+<div class="card"><h3>Go-live readiness</h3><div class="gauge" id="gauge"></div><div style="margin-top:20px" class="dim mono">CUTOVER WINDOW</div><div style="font:600 20px var(--f-disp)">Sat 6 Jan 2027 · 02:00–06:00 GST</div><div class="timeline" style="margin-top:14px">${[['T-72h','Code & config freeze'],['T-24h','Final data migration rehearsal'],['T-0','Switch DNS & enable production routes'],['T+1h','Smoke tests & reconciliation'],['T+24h','Hypercare review with X-CHASE']].map(r=>`<div class="tl"><div>${r[1]}</div><div class="w">${r[0]}</div></div>`).join('')}</div></div></div>`};
+function gaugeSVG(v){const r=52,c=2*Math.PI*r;return `<svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#e6dccb" stroke-width="9"/><circle cx="65" cy="65" r="${r}" fill="none" stroke="${v>=100?'#3f7a5c':'#5c1424'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v/100)}" transform="rotate(-90 65 65)" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1)"/><text x="65" y="72" text-anchor="middle" fill="#1c1714" style="font:600 30px 'Cormorant Garamond',serif">${v}%</text></svg>`}
+A.golive=()=>{const upd=()=>{const d=S.golive.filter(g=>g.d).length;const tp=S.tests.filter(t=>t.st==='pass').length/S.tests.length;const v=Math.round((d/S.golive.length)*60+tp*40);document.getElementById('gauge').innerHTML=gaugeSVG(v)+`<div><div style="font-weight:500">${v>=100?'Ready for go/no-go':'Not yet ready'}</div><div class="mut" style="font-size:12.5px">60% gate sign-off · 40% test pass rate</div></div>`;document.getElementById('glc').textContent=d+'/'+S.golive.length+' signed off';bump(6,v);return v};upd();
+ document.querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{S.golive[c.dataset.g].d=c.checked;audit((c.checked?'Signed off: ':'Sign-off withdrawn: ')+S.golive[c.dataset.g].t);upd();if(c.checked)toast('Signed off',S.golive[c.dataset.g].t,'ok')});
+ document.getElementById('glBtn').onclick=()=>{const v=upd();if(v<100){const open=S.golive.filter(g=>!g.d).length,ft=S.tests.filter(t=>t.st!=='pass').length;toast('No-go',`${open} gate item(s) open and ${ft} test(s) not passing.`,'bad')}else{modal('Go/no-go decision',`<p>All gate items are signed off and the readiness suite is green. The request will be sent to the X-CHASE principal and the Atlas Markets operational owner for final approval.</p><p class="dim" style="font-size:12px">Prototype: no real approval workflow or deployment is triggered.</p>`,`<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" data-act="closeModal();bump(6,100);bump(7,35);toast('Go-live approved (simulated)','Monitoring stage opened.','ok');audit('Go-live approved (simulated)')">Submit for approval</button>`)}}};
+
+R.monitoring=()=>vh('Stage 08','System monitoring','Vendor service health, latency and message throughput for each connected system. Telemetry here is generated in the browser for demonstration.','<span class="chip ok"><span class="dot pulse"></span>Streaming (simulated)</span><button class="btn" id="incBtn">Simulate incident</button>')+
+`<div class="grid g4" id="mk"></div>
+<div class="grid g21" style="margin-top:16px"><div class="card"><h3>Order-routing latency · Trading → Bridge <span class="r mono dim" style="font-size:11px">p95 ms · last 60 s</span></h3><svg id="lat" viewBox="0 0 640 200" style="width:100%;height:auto;display:block"></svg></div>
+<div class="card"><h3>Event stream</h3><div class="log" id="mlog" style="max-height:240px"></div></div></div>
+<div class="card tw" style="margin-top:16px"><h3>Vendor services <span class="r mono dim" style="font-size:11px">SLA targets from draft service schedules</span></h3><table class="tbl"><thead><tr><th>System</th><th>Provider</th><th>Status</th><th>Uptime 30d</th><th>p95</th><th>Error rate</th><th style="width:180px">Throughput</th></tr></thead><tbody id="mtab"></tbody></table></div>`;
+A.monitoring=()=>{const lat=Array.from({length:60},(_,i)=>11+Math.sin(i/5)*2+Math.random()*3);let inc=false;
+ const hist={};S.systems.forEach(s=>hist[s.id]=Array.from({length:24},()=>40+Math.random()*60));
+ const draw=()=>{lat.push(inc?24+Math.random()*10:11+Math.sin(Date.now()/4000)*2+Math.random()*4);lat.shift();
+  const W=640,H=200,pl=34,pb=22,mx=40;const x=i=>pl+i/(lat.length-1)*(W-pl-8),y=v=>H-pb-(v/mx)*(H-pb-10);
+  let g='';[0,10,20,30,40].forEach(v=>g+=`<line x1="${pl}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="#e6dccb" stroke-width="1"/><text x="${pl-6}" y="${y(v)+4}" fill="#8c8173" text-anchor="end" style="font:10px 'IBM Plex Mono',monospace">${v}</text>`);
+  const d=lat.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');const last=lat[lat.length-1];
+  document.getElementById('lat').innerHTML=g+`<line x1="${pl}" x2="${W-8}" y1="${y(15)}" y2="${y(15)}" stroke="#a8721f" stroke-dasharray="4 4"/><text x="${W-10}" y="${y(15)-6}" fill="#a8721f" text-anchor="end" style="font:10px 'IBM Plex Mono',monospace">SLO 15 ms</text><path d="${d} L${x(59)} ${y(0)} L${pl} ${y(0)}Z" fill="#5c1424" opacity=".08"/><path d="${d}" fill="none" stroke="${inc?'#a8352b':'#5c1424'}" stroke-width="1.6"/><circle cx="${x(59)}" cy="${y(last)}" r="3.5" fill="${inc?'#a8352b':'#5c1424'}"/><text x="${pl}" y="${H-4}" fill="#8c8173" style="font:10px 'IBM Plex Mono',monospace">−60 s</text><text x="${W-8}" y="${H-4}" fill="#8c8173" text-anchor="end" style="font:10px 'IBM Plex Mono',monospace">now · ${last.toFixed(1)} ms</text>`;
+  const up=S.systems.filter(s=>s.status!=='pending').length;
+  document.getElementById('mk').innerHTML=`<div class="card kpi"><div class="v mono">${up}/${S.systems.length}</div><div class="l">Systems reporting</div></div><div class="card kpi"><div class="v mono" style="color:${inc?'var(--bad)':''}">${last.toFixed(1)}<span class="dim" style="font-size:18px"> ms</span></div><div class="l">Bridge p95 now</div></div><div class="card kpi"><div class="v mono">${(1180+Math.random()*90|0).toLocaleString()}</div><div class="l">Messages / min</div></div><div class="card kpi"><div class="v mono" style="color:${inc?'var(--bad)':'var(--ok)'}">${inc?1:0}</div><div class="l">Open incidents</div></div>`;
+  S.systems.forEach(s=>{hist[s.id].push(40+Math.random()*60);hist[s.id].shift()});
+  document.getElementById('mtab').innerHTML=S.systems.map(s=>{const st=inc&&s.id==='liq'?'warn':s.status;return `<tr><td>${s.name}</td><td class="mut">${s.vendor}</td><td>${chipFor(st)}</td><td class="mono">${s.status==='pending'?'—':(99.9+Math.random()*.09).toFixed(2)+'%'}</td><td class="mono">${s.status==='pending'?'—':(s.id==='liq'?last.toFixed(1):(20+Math.random()*80).toFixed(0))+' ms'}</td><td class="mono">${s.status==='pending'?'—':(inc&&s.id==='liq'?'2.40':(Math.random()*.08).toFixed(2))+'%'}</td><td>${s.status==='pending'?'<span class="dim">awaiting connection</span>':spark(hist[s.id],180,26,st==='warn'?'#a8721f':'#5c1424')}</td></tr>`}).join('');
+  const evs=[['trd','account.created','ok'],['pay','deposit.settled (masked)','ok'],['liq','fix.heartbeat 35=0','ok'],['iam','token.issued','ok'],['crm','client.updated','ok']];const e=inc&&Math.random()<.5?['liq','fix.reject 35=3 · latency breach','bad']:evs[Math.random()*evs.length|0];
+  const ml=document.getElementById('mlog');ml.insertAdjacentHTML('afterbegin',`<div><span class="dim">${now()}</span> <span style="color:${e[2]==='bad'?'var(--bad)':'var(--brass)'}">${sys(e[0]).name}</span> ${e[1]}</div>`);if(ml.children.length>40)ml.lastChild.remove()};
+ draw();window._tick=setInterval(()=>{if(!document.getElementById('lat'))return clearInterval(window._tick);draw()},1000);
+ document.getElementById('incBtn').onclick=e=>{inc=!inc;e.target.textContent=inc?'Resolve incident':'Simulate incident';if(inc){toast('Incident INC-0042 opened','Bridge latency above SLO. On-call notified (simulated).','bad');audit('Incident INC-0042 opened: bridge latency')}else{toast('Incident resolved','Failover to secondary LP session restored latency.','ok');audit('Incident INC-0042 resolved');bump(7,60)}}};
+
+const DOCS={
+ 'Solution architecture':()=>`<h1>Solution Architecture</h1><div class="meta">ATLAS MARKETS · AM-2026-014 · v3.0 · ${new Date().toISOString().slice(0,10)}</div><h2>1. Purpose</h2><p>Describes the integrated technology estate selected under X-CHASE architecture for Atlas Markets (fictional), and the interfaces Profi Stack has implemented between third-party providers.</p><h2>2. System inventory</h2><table><tr><th>System</th><th>Provider</th><th>Protocol</th></tr>${S.systems.map(s=>`<tr><td>${s.name}</td><td>${s.vendor}</td><td>${s.proto}</td></tr>`).join('')}</table><h2>3. Security model</h2><p>Staff access through the Identity & Access layer using SAML 2.0. Service-to-service calls authenticate with OAuth 2.0 or mTLS. Secrets are held in a vault and referenced by path, for example <code>vault://atlas/uat/…</code>.</p><span class="stamp">DRAFT · CONCEPT PROTOTYPE</span>`,
+ 'Interface specification':()=>`<h1>Interface Specification</h1><div class="meta">ICD · ${S.integrations.length} INTERFACES</div>${S.integrations.map(i=>`<h2>${i.id} · ${i.name}</h2><table><tr><td>Direction</td><td>${i.dir}</td></tr><tr><td>Protocol</td><td>${i.proto}</td></tr><tr><td>Endpoint</td><td><code>${esc(i.ep)}</code></td></tr><tr><td>Authentication</td><td>${i.auth}</td></tr><tr><td>Status</td><td>${i.status}</td></tr></table>`).join('')}`,
+ 'Data dictionary':()=>`<h1>Data Dictionary</h1><div class="meta">INT-01 · CRM → TRADING</div><table><tr><th>Source</th><th>Transform</th><th>Target</th></tr>${S.mapping.map(m=>`<tr><td><code>${m.s}</code></td><td>${m.tf}</td><td><code>${m.t}</code></td></tr>`).join('')}</table>`,
+ 'Operational runbook':()=>`<h1>Operational Runbook</h1><div class="meta">FOR ATLAS MARKETS OPERATIONS</div><h2>Bridge latency breach</h2><p>1. Confirm alert in System Monitoring. 2. Check LP session status. 3. If p95 exceeds 15 ms for 5 minutes, fail over to the secondary session. 4. Record in incident log and notify X-CHASE oversight.</p><h2>Failed onboarding workflow</h2><p>Workflow compensation reverts CRM status to <code>PENDING_PROVISION</code>. Inspect the dead-letter queue, correct the record, and replay from the workbench.</p><h2>Credential rotation</h2><p>Rotate quarterly via vault. The workbench never displays secret values.</p>`,
+ 'Test evidence pack':()=>`<h1>Test Evidence Pack</h1><div class="meta">${S.tests.filter(t=>t.st==='pass').length}/${S.tests.length} PASSING</div><table><tr><th>Suite</th><th>Case</th><th>Result</th></tr>${S.tests.map(t=>`<tr><td>${t.g}</td><td>${t.n}</td><td>${t.st==='pass'?'Pass':t.st==='fail'?'Fail':'Not run'}</td></tr>`).join('')}</table>`,
+ 'Handover certificate':()=>`<h1>Technical Handover</h1><div class="meta">STAGE 09</div><p>Upon completion, Profi Stack hands over the documentation set, configuration exports, runbooks and monitoring ownership to Atlas Markets operations, with X-CHASE retaining architecture oversight as instructed.</p><table><tr><td>Programme completion</td><td>${overall()}%</td></tr><tr><td>Integrations passed</td><td>${S.integrations.filter(i=>i.status==='Passed').length}/${S.integrations.length}</td></tr><tr><td>Readiness tests</td><td>${S.tests.filter(t=>t.st==='pass').length}/${S.tests.length}</td></tr></table><p><b>Status:</b> ${overall()>=95?'Ready for handover':'Not yet eligible. Complete testing and go-live first.'}</p><span class="stamp">NOT A CERTIFICATION · CONCEPT ONLY</span>`};
+R.docs=()=>vh('Stage 09','Documentation & handover','Generated from live workbench state, so documents stay consistent with the configured architecture, mappings and test results.','<button class="btn" id="dCopy">Copy as Markdown</button><button class="btn pri" id="dHand">Mark handover pack complete</button>')+
+`<div class="grid" style="grid-template-columns:minmax(0,220px) minmax(0,1fr)"><div class="card doctree" id="dtree">${Object.keys(DOCS).map((k,i)=>`<button class="${i?'':'on'}" data-d="${k}">${k}</button>`).join('')}</div><div id="dview" style="min-width:0;overflow-x:auto"></div></div>`;
+A.docs=()=>{let cur=Object.keys(DOCS)[0];const show=()=>{document.getElementById('dview').innerHTML=`<div class="doc">${DOCS[cur]()}</div>`;document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===cur))};
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{cur=b.dataset.d;show()});show();
+ document.getElementById('dCopy').onclick=()=>{const t=document.querySelector('.doc').innerText;navigator.clipboard.writeText(t).then(()=>toast('Copied',cur+' copied to clipboard.','ok')).catch(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.doc'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Text selected','Clipboard unavailable. Press Ctrl/Cmd+C to copy.','warn')})};
+ document.getElementById('dHand').onclick=()=>{if(overall()<80){toast('Handover blocked','Programme is at '+overall()+'%. Complete testing and go-live first.','warn')}else{bump(8,100);toast('Handover pack complete','Documentation set marked final.','ok');audit('Handover pack marked complete')}}};
+
+R.settings=()=>vh('Governance','Settings','Access control, credentials and audit configuration. These controls are visible design features of the concept and operate on demo data only.')+
+`<div class="grid g2"><div class="card tw"><h3>Role-based access</h3><table class="tbl"><thead><tr><th>Role</th><th>Blueprint</th><th>Integrations</th><th>Credentials</th><th>Go-live</th></tr></thead><tbody>${[['X-CHASE Principal','Approve','View','—','Approve'],['Integration Lead','Edit','Edit','Reference','Request'],['Engineer','View','Edit','—','—'],['Client Ops','View','View','—','Sign off'],['Auditor','View','View','—','View']].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td class="mono" style="font-size:12px;color:${c==='—'?'var(--dim)':c==='Approve'?'var(--brass2)':'var(--fg)'}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<div class="card"><h3>Credential vault references</h3>${S.systems.slice(0,6).map(s=>`<div class="chk" style="padding:8px 0"><div class="t">${s.name}<div class="o">vault://atlas/uat/${s.id} · ••••••••${s.id.toUpperCase()}</div></div><button class="btn sm" data-rot="${s.name}">Rotate</button></div>`).join('')}</div></div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Environment & policy</h3><div class="fld"><label for="env">Environment</label><select id="env"><option>Sandbox (simulated)</option><option disabled>Production (unavailable in prototype)</option></select></div><label class="chk"><input type="checkbox" checked id="p1"><div class="t">Require dual approval for blueprint changes</div></label><label class="chk"><input type="checkbox" checked id="p2"><div class="t">Hash payloads in audit log</div></label><label class="chk"><input type="checkbox" checked id="p3"><div class="t">Block secrets from appearing in logs</div></label></div>
+<div class="card"><h3>Audit log <span class="r"><button class="btn sm" id="auExp">Export</button></span></h3><div class="log" style="max-height:300px">${S.audit.map(a=>`<div><span class="dim">${a.t}</span> <span style="color:var(--brass)">${a.u}</span> ${esc(a.m)}</div>`).join('')}</div></div></div>`;
+A.settings=()=>{document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{audit('Credential rotated: '+b.dataset.rot);toast('Rotation requested',b.dataset.rot+' sandbox credential rotated (simulated).','ok')});document.querySelectorAll('#p1,#p2,#p3').forEach(c=>c.onchange=()=>{audit('Policy changed: '+c.parentElement.innerText.trim()+' = '+c.checked);toast('Policy updated',c.parentElement.innerText.trim())});document.getElementById('auExp').onclick=()=>exportReport('audit')};
+
+/* ============ REPORTS ============ */
+function exportReport(kind){const d=new Date().toISOString().slice(0,10);let md='';
+ if(kind==='status')md=`# Atlas Markets · Implementation Status\nMandate AM-2026-014 · ${d} · Concept prototype, simulated data\n\nProgramme completion: ${overall()}%\n\n## Lifecycle\n${STAGES.map((s,i)=>`- ${s}: ${S.stageProg[i]}%`).join('\n')}\n\n## Integrations\n${S.integrations.map(i=>`- ${i.id} ${i.name} (${i.proto}): ${i.status}`).join('\n')}\n\n## Readiness\n${S.tests.filter(t=>t.st==='pass').length}/${S.tests.length} tests passing`;
+ if(kind==='arch')md=`# Architecture Blueprint v3\n${d}\n\n## Systems\n${S.systems.map(s=>`- ${s.name}: ${s.vendor} (${s.proto})`).join('\n')}\n\n## Interfaces\n${S.links.map(([a,b])=>`- ${sys(a).name} <-> ${sys(b).name}`).join('\n')}`;
+ if(kind==='tests')md=`# Readiness Test Report\n${d}\n\n| Suite | Case | Result |\n|---|---|---|\n${S.tests.map(t=>`| ${t.g} | ${t.n} | ${t.st} |`).join('\n')}`;
+ if(kind==='audit')md=`# Audit Log Extract\n${d}\n\n${S.audit.map(a=>`${a.t}  ${a.u}  ${a.m}`).join('\n')}`;
+ modal('Export report',`<p class="mut" style="margin-top:0">Report generated from current workbench state. Copy it into your document tool of choice.</p><textarea id="rep" rows="16" class="mono" style="font-size:12px" readonly>${esc(md)}</textarea>`,`<button class="btn" data-act="closeModal()">Close</button><button class="btn pri" id="repc">Copy report</button>`,true);
+ document.getElementById('repc').onclick=()=>{const t=document.getElementById('rep');navigator.clipboard.writeText(t.value).then(()=>toast('Report copied','Paste it into your document or email.','ok')).catch(()=>{t.select();toast('Report selected','Press Ctrl/Cmd+C to copy.','warn')})};audit('Report exported: '+kind)}
+
+/* ============ BOOT ============ */
+document.getElementById('menubtn').onclick=()=>document.getElementById('side').classList.toggle('open');
+renderNav();renderRail();
+const h=(location.hash||'').slice(1);go(VIEWS.some(v=>v.id===h)?h:'overview');
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h!==current&&VIEWS.some(v=>v.id===h))go(h)});
+setTimeout(()=>toast('Welcome to the Workbench','Atlas Markets is a fictional client. All integrations are simulated.'),900);
+</script>
+
+
+<style>
+[data-theme=dark]{color-scheme:dark;--ink:#14110f;--navy:#1b1714;--panel:#221d19;--panel2:#2b2520;--line:#3a322b;--line2:#4b4036;--fg:#f1e9dd;--mut:#b9ac9b;--dim:#8f8374;--brass:#d98b9a;--brass2:#f0b3be;--brassbg:rgba(217,139,154,.16)}
+[data-theme=dark] pre.code{background:#17130f;color:#eadfce}[data-theme=dark] .arch .hub rect{fill:#3a2228}[data-theme=dark] .concept{background:rgba(20,17,15,.94)}
+.tb{background:none;border:1px solid var(--line2);border-radius:6px;padding:6px 10px;font-size:12px;display:inline-flex;gap:6px;align-items:center;position:relative}
+.tb:hover{border-color:var(--brass)}.tb kbd{font:11px var(--f-mono);color:var(--dim)}
+.tb .bdg{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:99px;font:600 10px var(--f-mono);padding:1px 5px}
+#role{width:auto;padding:5px 8px;font-size:12px}
+.pal{align-items:flex-start;padding-top:12vh}.pal .modal{width:min(560px,100%)}
+.pal input{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 20px;font-size:16px}
+.pal ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+.pal li{padding:9px 14px;border-radius:6px;cursor:pointer;display:flex;gap:10px}.pal li small{margin-left:auto;color:var(--dim);font:11px var(--f-mono)}
+.pal li.on{background:var(--brassbg);color:var(--brass2)}
+.notif{position:fixed;top:64px;right:24px;width:340px;max-height:60vh;overflow:auto;z-index:50;background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.notif h5{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);font:600 16px var(--f-disp)}
+.notif div.i{padding:10px 16px;border-bottom:1px solid var(--line);font-size:12.5px}.notif .i span{display:block;font:11px var(--f-mono);color:var(--dim)}
+.ovr{display:flex;align-items:center;gap:8px;min-width:150px}.ovr .prog{flex:1}
+</style>
+<script>
+(function(){
+const LS='iiw.v2';let role='Integration Lead',seen=0;
+const ACT={closeModal:()=>closeModal(),go:v=>go(v),bump:(a,b)=>bump(a,b),toast:(a,b,c)=>toast(a,b,c),audit:m=>audit(m)};
+function parse(str){const out=[];let cur='',q=null;for(const ch of str){if(q){cur+=ch;if(ch===q)q=null}else if(ch==="'"||ch==='"'){q=ch;cur+=ch}else if(ch===';'){out.push(cur);cur=''}else cur+=ch}if(cur.trim())out.push(cur);
+ return out.map(s=>{const m=s.trim().match(/^(\w+)\((.*)\)$/);if(!m)return null;const a=[];let c='',qq=null;for(const ch of m[2]){if(qq){if(ch===qq)qq=null;else c+=ch}else if(ch==="'"||ch==='"')qq=ch;else if(ch===','){a.push(c.trim());c=''}else c+=ch}if(m[2].trim())a.push(c.trim());return[m[1],a.map(x=>/^\d+$/.test(x)?+x:x)]}).filter(Boolean)}
+const ro=()=>role==='Viewer';
+document.addEventListener('click',e=>{const b=e.target.closest('.btn.pri');if(b&&ro()&&!b.closest('.pal')){e.stopPropagation();e.preventDefault();toast('Read-only role','Switch role to Integration Lead to make changes.','warn');return}
+ const el=e.target.closest('[data-act]');if(!el)return;parse(el.dataset.act).forEach(([f,a])=>ACT[f]&&ACT[f](...a))},true);
+function save(){try{localStorage.setItem(LS,JSON.stringify({p:S.stageProg,t:document.documentElement.dataset.theme||'light',r:role,v:current}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.stageProg=d.p||S.stageProg;role=d.r||role;if(d.t)document.documentElement.dataset.theme=d.t}}catch(e){}
+// topbar controls
+const top=document.querySelector('.top'),chip=top.querySelector('.chip.brass');
+chip.outerHTML='<select id="role" aria-label="Role"><option>Integration Lead</option><option>Reviewer</option><option>Viewer</option></select>';
+const R=document.getElementById('role');R.value=role;R.onchange=()=>{role=R.value;audit('Role switched to '+role);toast('Role: '+role,ro()?'Read-only: changes are blocked.':'Full access.');save()};
+const ov=document.createElement('div');ov.className='ovr hide-s';ov.innerHTML='<span class="mono dim" id="ovl"></span><div class="prog"><i id="ovb"></i></div>';
+const mk=(h,id)=>{const b=document.createElement('button');b.className='tb';b.id=id;b.innerHTML=h;return b};
+const kb=mk('Search <kbd>Ctrl K</kbd>','kb'),nb=mk('Alerts <span class="bdg" id="nbg" hidden></span>','nb'),tb=mk('Theme','tb');
+top.insertBefore(ov,R);[kb,nb,tb].forEach(b=>top.insertBefore(b,R));
+function ovr(){const v=overall();document.getElementById('ovl').textContent=v+'%';document.getElementById('ovb').style.width=v+'%'}
+const ra=renderRail;renderRail=function(){ra();ovr();save()};renderRail();
+tb.onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';save()};
+// notifications
+let np=null;function bell(){const n=S.audit.length-seen;const g=document.getElementById('nbg');g.hidden=n<=0;g.textContent=n}
+setInterval(bell,1500);
+nb.onclick=()=>{if(np){np.remove();np=null;return}seen=S.audit.length;bell();np=document.createElement('div');np.className='notif';np.innerHTML='<h5>Activity</h5>'+(S.audit.slice(0,12).map(a=>'<div class="i">'+esc(a.m)+'<span>'+esc(a.t)+' · '+esc(a.u)+'</span></div>').join('')||'<div class="i">No activity yet. Actions you take appear here.</div>');document.body.appendChild(np)};
+document.addEventListener('mousedown',e=>{if(np&&!np.contains(e.target)&&!nb.contains(e.target)){np.remove();np=null}});
+// command palette
+function palette(){const items=VIEWS.map(v=>({n:'Go to '+v.name,k:'View',f:()=>go(v.id)}));
+ items.push({n:'Toggle dark theme',k:'Action',f:()=>tb.click()},{n:'Export handover report',k:'Action',f:()=>exportReport('md')},{n:'Reset demo data',k:'Action',f:()=>{localStorage.removeItem(LS);location.reload()}});
+ const r=document.getElementById('modalRoot');r.innerHTML='<div class="scrim pal"><div class="modal"><input id="pq2" placeholder="Jump to a screen or run an action" autocomplete="off"><ul></ul></div></div>';
+ const inp=r.querySelector('input'),ul=r.querySelector('ul');let sel=0,cur=[];
+ const draw=()=>{const q=inp.value.toLowerCase();cur=items.filter(i=>i.n.toLowerCase().includes(q));sel=Math.min(sel,Math.max(cur.length-1,0));ul.innerHTML=cur.map((i,x)=>'<li class="'+(x===sel?'on':'')+'" data-i="'+x+'">'+esc(i.n)+'<small>'+i.k+'</small></li>').join('')||'<li>No match. Try a screen name such as Testing.</li>'};
+ const run=i=>{closeModal();cur[i]&&cur[i].f()};
+ inp.oninput=()=>{sel=0;draw()};inp.onkeydown=e=>{if(e.key==='ArrowDown'){sel=Math.min(sel+1,cur.length-1);draw();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);draw();e.preventDefault()}else if(e.key==='Enter')run(sel)};
+ ul.onclick=e=>{const l=e.target.closest('li[data-i]');if(l)run(+l.dataset.i)};draw();inp.focus()}
+kb.onclick=palette;
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette()}else if(e.key==='Escape')closeModal()});
+})();
+</script><script>
+(function(){
+const K='iiw.ext',L=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}},W=()=>{try{localStorage.setItem(K,JSON.stringify({inc:S.inc,runs:S.runs,pos:S.systems.map(s=>[s.id,s.x,s.y])}))}catch(e){}};
+const d=L();S.inc=d.inc||[{id:'INC-104',sev:'High',title:'Clearing feed latency above 40 ms',sys:'Liquidity venue',st:'Open',t:'09:12'},{id:'INC-103',sev:'Low',title:'KYC vendor returned a duplicate record',sys:'Identity',st:'Acknowledged',t:'08:47'}];
+S.runs=d.runs||[];(d.pos||[]).forEach(([id,x,y])=>{const s=S.systems.find(q=>q.id===id);if(s){s.x=x;s.y=y}});
+const i=VIEWS.findIndex(v=>v.id==='monitoring')+1;
+VIEWS.splice(i,0,{id:'runs',name:'Run history',grp:'Operations'},{id:'incidents',name:'Incidents',grp:'Operations'},{id:'lab',name:'Transform lab',grp:'Operations'});renderNav();
+const sevc={High:'bad',Medium:'warn',Low:'info'},stc={Open:'bad',Acknowledged:'warn',Resolved:'ok'};
+// incidents
+R.incidents=()=>vh('Operations','Incidents','Track faults from detection to resolution. Failed test runs open incidents automatically.','<button class="btn pri" id="ni">Report incident</button>')+'<div class="grid g3" id="ik" style="margin-bottom:16px"></div><div class="card tw"><table class="tbl"><thead><tr><th>ID</th><th>Severity</th><th>Issue</th><th>System</th><th>Status</th><th>Opened</th><th></th></tr></thead><tbody id="ib"></tbody></table></div>';
+A.incidents=()=>{const draw=()=>{const c=k=>S.inc.filter(x=>x.st===k).length;ik.innerHTML=['Open','Acknowledged','Resolved'].map(k=>'<div class="card kpi"><div class="v mono">'+c(k)+'</div><div class="l">'+k+'</div></div>').join('');
+ ib.innerHTML=S.inc.map((x,n)=>'<tr><td class="mono">'+x.id+'</td><td><span class="chip '+sevc[x.sev]+'">'+x.sev+'</span></td><td>'+esc(x.title)+'</td><td>'+esc(x.sys)+'</td><td><span class="chip '+stc[x.st]+'">'+x.st+'</span></td><td class="mono dim">'+x.t+'</td><td>'+(x.st==='Open'?'<button class="btn sm" data-i="'+n+'" data-s="Acknowledged">Acknowledge</button>':x.st==='Acknowledged'?'<button class="btn sm pri" data-i="'+n+'" data-s="Resolved">Resolve</button>':'')+'</td></tr>').join('')||'<tr><td colspan=7 class="dim">No incidents. Reported faults appear here.</td></tr>';W()};
+ ib.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=S.inc[+b.dataset.i];x.st=b.dataset.s;audit(x.id+' '+x.st.toLowerCase());toast(x.id,x.st,'ok');draw()};
+ ni.onclick=()=>{modal('Report incident','<div class="fld"><label>Title</label><input id="nt"></div><div class="row"><div class="fld"><label>Severity</label><select id="ns"><option>High</option><option>Medium</option><option>Low</option></select></div><div class="fld"><label>System</label><select id="ny">'+S.systems.map(s=>'<option>'+esc(s.name)+'</option>').join('')+'</select></div></div>','<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="nok">Report</button>');
+  nok.onclick=()=>{if(!nt.value.trim()){toast('Title needed','Describe the fault before reporting.','warn');return}S.inc.unshift({id:'INC-'+(105+S.inc.length),sev:ns.value,title:nt.value.trim(),sys:ny.value,st:'Open',t:new Date().toTimeString().slice(0,5)});audit('Incident reported: '+nt.value);closeModal();draw()}};draw()};
+// run history
+R.runs=()=>vh('Operations','Run history','Execute the full interface suite and keep every result. Click a run to see each interface.','<button class="btn pri" id="rr">Run all interfaces</button>')+'<div class="grid g21"><div class="card tw"><h3>Runs</h3><table class="tbl"><thead><tr><th>Run</th><th>Time</th><th>Result</th><th>Avg latency</th></tr></thead><tbody id="rb"></tbody></table></div><div class="card" id="rd"><h3>Detail</h3><p class="mut">Select a run to inspect it.</p></div></div>';
+A.runs=()=>{const show=n=>{const r=S.runs[n];rd.innerHTML='<h3>'+r.id+'</h3>'+r.rows.map(x=>'<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="mono">'+x.id+'</span><span class="mut">'+esc(x.path)+'</span><span style="margin-left:auto" class="chip '+(x.ok?'ok':'bad')+'">'+(x.ok?x.ms+' ms':'failed')+'</span></div>').join('')};
+ const draw=()=>{rb.innerHTML=S.runs.map((r,n)=>'<tr data-n="'+n+'" style="cursor:pointer"><td class="mono">'+r.id+'</td><td class="mono dim">'+r.t+'</td><td><span class="chip '+(r.fail?'bad':'ok')+'">'+(r.rows.length-r.fail)+'/'+r.rows.length+' passed</span></td><td class="mono">'+r.avg+' ms</td></tr>').join('')||'<tr><td colspan=4 class="dim">No runs yet. Select Run all interfaces.</td></tr>';W()};
+ rb.onclick=e=>{const t=e.target.closest('tr[data-n]');if(t)show(+t.dataset.n)};
+ rr.onclick=()=>{rr.disabled=true;rr.textContent='Running…';setTimeout(()=>{const nm=id=>(S.systems.find(s=>s.id===id)||{}).name||id;const rows=S.integrations.map(x=>{const ok=Math.random()>.14;return{id:x.id,path:nm(x.from)+' to '+nm(x.to),ok,ms:Math.round(18+Math.random()*60)}});const f=rows.filter(x=>!x.ok).length,ok=rows.filter(x=>x.ok);
+  S.runs.unshift({id:'RUN-'+(S.runs.length+1),t:new Date().toTimeString().slice(0,8),rows,fail:f,avg:Math.round(ok.reduce((a,b)=>a+b.ms,0)/Math.max(ok.length,1))});
+  rows.filter(x=>!x.ok).forEach(x=>S.inc.unshift({id:'INC-'+(105+S.inc.length),sev:'Medium',title:x.id+' failed in '+S.runs[0].id,sys:x.path,st:'Open',t:S.runs[0].t.slice(0,5)}));
+  audit(S.runs[0].id+' finished, '+f+' failed');toast(S.runs[0].id,f?f+' interface(s) failed; incidents opened.':'All interfaces passed.',f?'warn':'ok');rr.disabled=false;rr.textContent='Run all interfaces';draw();show(0)},900)};draw();if(S.runs.length)show(0)};
+// transform lab
+const T={'Direct':v=>v,'Trim + Upper':v=>String(v).trim().toUpperCase(),'Lowercase':v=>String(v).toLowerCase(),'ISO-3166 α2→α3':v=>({US:'USA',GB:'GBR',DE:'DEU',FR:'FRA',AE:'ARE',SG:'SGP',JP:'JPN',PK:'PAK'})[String(v).trim().toUpperCase()]||'Unknown code','Enum map':v=>({B:'BUY',S:'SELL',BUY:'BUY',SELL:'SELL'})[String(v).trim().toUpperCase()]||'Unmapped','Lookup table':v=>({AM100:'Atlas Prime',AM200:'Atlas Retail'})[String(v).trim().toUpperCase()]||'Not found','ISO-8601 → Unix':v=>{const t=Date.parse(v);return isNaN(t)?'Invalid date':Math.floor(t/1000)},'Nullable':v=>String(v).trim()===''?null:v};
+const ex={'ISO-3166 α2→α3':'gb','Trim + Upper':'  am-100482 ','ISO-8601 → Unix':'2026-11-26T09:30:00Z','Enum map':'b','Lookup table':'am100','Lowercase':'Atlas MARKETS','Nullable':'','Direct':'unchanged'};
+R.lab=()=>vh('Operations','Transform lab','Try each field transform on a sample value before you use it in a mapping.')+'<div class="card"><div class="row"><div class="fld"><label>Transform</label><select id="lt">'+Object.keys(T).map(k=>'<option>'+k+'</option>').join('')+'</select></div><div class="fld"><label>Input value</label><input id="li"></div></div><label class="mut">Output</label><pre class="code" id="lo" style="margin-top:6px"></pre></div>';
+A.lab=()=>{const run=()=>{const o=T[lt.value](li.value);lo.textContent=o===null?'null':typeof o==='number'?String(o):JSON.stringify(o)};lt.onchange=()=>{li.value=ex[lt.value]??'';run()};li.oninput=run;lt.onchange();};
+// draggable architecture
+const bA=bindArch;let drag=null,moved=false,cbk=null;
+const pt=(svg,e)=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+bindArch=function(cb){bA(cb);cbk=cb;const svg=document.querySelector('.arch');if(!svg)return;
+ svg.querySelectorAll('.node').forEach(n=>{n.style.touchAction='none';n.style.cursor='grab';n.addEventListener('pointerdown',e=>{drag={id:n.dataset.id,x:e.clientX,y:e.clientY,el:n,svg};moved=false})});
+ svg.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true)};
+window.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>4)moved=true;if(!moved)return;const q=pt(drag.svg,e),s=S.systems.find(z=>z.id===drag.id);s.x=Math.max(90,Math.min(810,Math.round(q.x/10)*10));s.y=Math.max(30,Math.min(430,Math.round(q.y/10)*10));drag.el.setAttribute('transform','translate('+(s.x-88)+','+(s.y-28)+')')});
+window.addEventListener('pointerup',()=>{if(!drag)return;const was=moved,svg=drag.svg;drag=null;if(was){const w=svg.parentElement;if(w&&w.classList.contains('archwrap')){w.outerHTML=archSVG();bindArch(cbk);moved=false;W();toast('Layout saved','Node position stored.')}}});
+})();
+</script>
+<script>
+(function(){
+const U='https://x-chase.com/',LK=(p,t)=>'<a href="'+U+p+'" target="_blank" rel="noopener" style="color:var(--brass2)">'+t+'</a>';
+const CAP=[['Liquidity','Liquidity provider selection, prime and prime-of-prime relationships, bridge and aggregation architecture, pricing and spread configuration, execution quality governance, and A-Book/B-Book exposure design.'],['Regulatory','Jurisdictional analysis and licensing pathway, entity structuring, application preparation, AML/KYC frameworks, compliance manuals, and regulatory reporting architecture.'],['Technology','Trading platform selection, CRM and back-office systems, payment gateway integration, custody and wallet infrastructure, API architecture, and full vendor integration.'],['Risk','Risk frameworks, dealing desk structure, exposure and hedging policy, credit and counterparty controls, margin and leverage architecture, and real-time monitoring governance.'],['Banking','Corporate accounts, payment service provider selection, multi-currency settlement, client fund segregation, treasury structure, and correspondent banking.'],['Operations','Operating model design, back-office procedures, reconciliation and settlement workflows, client onboarding operations, and service-level frameworks.'],['Marketing','Brand architecture, institutional identity, digital presence, acquisition strategy, introducing-broker and partner networks, and market entry planning.'],['Human Capital','Organizational design, executive and specialist recruitment, dealing desk and support team assembly, training and certification pathways.'],['CRM & Client Lifecycle','CRM architecture, client portal and reporting infrastructure, lifecycle management, and retention and service frameworks.']];
+const DOM=[['Capital Markets','Retail & CFD Brokerage, Prime Brokerage, Private Brokerage, Quantitative Trading Desk','capital-markets'],['Asset & Wealth','Asset and wealth management structures','asset-wealth-management'],['Banking & Payments','Banks, payment institutions and settlement','banking-payments'],['Alternative Systems','Funds, exchanges and private capital structures','alternative-systems']];
+const COV=[['Sovereigns','National financial market infrastructure.'],['Central Banks','Settlement, market and supervisory infrastructure.'],['Royal Offices','Structures matched to discretion and long horizon.'],['Financial Institutions','New or rebuilt lines of business.'],['Private Capital','Family offices and principals entering regulated markets.']];
+const PAR=[['Technology Partners','technology-partners'],['Liquidity Partners','liquidity-partners'],['Regulatory Partners','regulatory-partners'],['Banking Partners','banking-partners']];
+const MOD={'Turnkey Solution':'From vision to operation: complete institutional design, launch and management. Every layer, every jurisdiction.','Single Service':'One capability, precisely delivered within your existing structure.'};
+let model='Turnkey Solution';try{model=localStorage.getItem('iiw.model')||model}catch(e){}
+const setTop=()=>{const s=document.querySelector('.top .client span');if(s)s.textContent='MANDATE AM-2026-014 · CAPITAL MARKETS · '+model.toUpperCase()};
+const idx=VIEWS.findIndex(v=>v.id==='overview')+1;VIEWS.splice(idx,0,{id:'house',name:'The House',grp:'Command'});renderNav();setTop();
+// brand and footer
+const bp=document.querySelector('.brand p');if(bp)bp.textContent='The House of Institutional Architecture. Designs, launches and governs institutional financial systems.';
+const sf=document.querySelector('.sidefoot');if(sf)sf.innerHTML='X-CHASE · Abu Dhabi · New York · London<br>Simulated prototype. Not a licensed or operating platform and holds no client funds. '+LK('legal-notice','Legal notice')+'<br>Prepared by <a href="https://www.profistacks.com/" target="_blank" rel="noopener">Profi Stack</a>';
+const cc=document.querySelector('.concept');if(cc)cc.textContent='Independent concept for X-CHASE | Simulated data | Designed by Profi Stack';
+const card=(t,b)=>'<div class="card"><h3>'+t+'</h3>'+b+'</div>';
+R.house=()=>vh('The House','The House of Institutional Architecture','X-CHASE designs, launches and governs the full spectrum of institutional financial systems, from banks and brokerages to asset managers, funds, exchanges and private capital structures.','<button class="btn pri" id="hinq">Submit an inquiry</button>')
++'<div class="grid g3" style="margin-bottom:16px">'+[['47','Systems designed and governed'],['18','Jurisdictions served'],['12','Years of principal experience']].map(x=>'<div class="card kpi"><div class="v">'+x[0]+'</div><div class="l">'+x[1]+'</div></div>').join('')+'</div>'
++'<div class="grid g2" style="margin-bottom:16px">'+Object.keys(MOD).map(k=>'<div class="card"><h3>Engagement model</h3><b style="font:600 22px var(--f-disp)">'+k+'</b><p class="mut">'+MOD[k]+'</p><button class="btn '+(model===k?'pri':'')+'" data-m="'+k+'">'+(model===k?'Selected for this mandate':'Use for this mandate')+'</button></div>').join('')+'</div>'
++'<div class="grid g2" style="margin-bottom:16px">'+card('Types of financial institutions','<div>'+DOM.map(d=>'<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>'+LK('institutional-architecture/'+d[2],d[0])+'</b><div class="mut">'+d[1]+'</div></div>').join('')+'</div>')
++card('Client coverage','<div>'+COV.map(d=>'<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>'+d[0]+'</b><div class="mut">'+d[1]+'</div></div>').join('')+'</div><p class="dim" style="margin-top:12px">'+LK('institutional-coverage','Institutional coverage')+'</p>')+'</div>'
++card('Institutional capabilities','<div>'+CAP.map(c=>'<details style="border-bottom:1px solid var(--line);padding:9px 0"><summary style="cursor:pointer;font-weight:600">'+c[0]+'</summary><p class="mut" style="margin:8px 0 0;max-width:70ch">'+c[1]+'</p></details>').join('')+'</div>')
++'<div class="grid g2" style="margin-top:16px">'+card('Global network','<div class="row">'+PAR.map(p=>'<a class="btn" href="'+U+'global-network/'+p[1]+'" target="_blank" rel="noopener">'+p[0]+'</a>').join('')+'</div><p class="mut" style="margin-top:12px">The Vendor evaluation screen scores providers from these four categories.</p><button class="btn sm" data-act="go(\'vendors\')">Open vendor evaluation</button>')
++card('Contact','<p style="margin:0 0 8px">Abu Dhabi · New York · London</p><p class="mono" style="margin:0 0 8px"><a href="mailto:info@x-chase.com" style="color:var(--brass2)">info@x-chase.com</a><br><a href="mailto:ceo@x-chase.com" style="color:var(--brass2)">ceo@x-chase.com</a></p><p style="margin:0">'+LK('submit-an-inquiry','Official inquiry form')+' · '+LK('the-house/governance','Governance & standards')+' · '+LK('heritage/the-long-gallery','The Long Gallery')+'</p>')+'</div>'
++'<p class="dim" style="margin-top:18px;max-width:80ch;font-size:12px">X-CHASE is an independent firm and is not affiliated with JPMorgan Chase & Co. It is not licensed as a bank, broker-dealer, investment adviser or asset manager, does not hold client funds, execute transactions or give investment advice. This workbench uses simulated data.</p>';
+A.house=()=>{document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{model=b.dataset.m;try{localStorage.setItem('iiw.model',model)}catch(e){}setTop();audit('Engagement model set to '+model);toast('Engagement model',model,'ok');go('house')});
+ hinq.onclick=()=>{modal('Submit an inquiry','<div class="fld"><label>Inquiry type</label><select id="iq"><option>Institutional</option><option>Individual</option></select></div><div class="row"><div class="fld"><label>Name</label><input id="in"></div><div class="fld"><label>Organization</label><input id="io"></div></div><div class="fld"><label>Domain</label><select id="id">'+DOM.map(d=>'<option>'+d[0]+'</option>').join('')+'</select></div><div class="fld"><label>Message</label><textarea id="im" rows="4"></textarea></div><p class="dim" style="font-size:12px">This opens an email draft to info@x-chase.com. You can also use the official inquiry form.</p>','<a class="btn" href="'+U+'submit-an-inquiry" target="_blank" rel="noopener">Official form</a><button class="btn pri" id="isend">Open email draft</button>');
+  isend.onclick=()=>{if(!document.getElementById("in").value.trim()){toast('Name needed','Add your name before opening the draft.','warn');return}const b='Type: '+iq.value+'\nName: '+document.getElementById('in').value+'\nOrganization: '+io.value+'\nDomain: '+document.getElementById("id").value+'\n\n'+im.value;location.href='mailto:info@x-chase.com?subject='+encodeURIComponent('Inquiry: '+iq.value)+'&body='+encodeURIComponent(b);audit('Inquiry draft opened');closeModal()}}};
+})();
+</script>
+<script>
+(function(){
+const SK='iiw.state',KEYS=['stageProg','systems','links','providers','integrations','mapping','workflow','tests','golive','audit','inc','runs'];
+const snap=()=>{const o={};KEYS.forEach(k=>o[k]=S[k]);return o};
+try{const d=JSON.parse(localStorage.getItem(SK)||'null');if(d){KEYS.forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});renderRail();go(current)}}catch(e){}
+let last='';setInterval(()=>{try{const j=JSON.stringify(snap());if(j!==last){last=j;localStorage.setItem(SK,j)}}catch(e){}},1000);
+// gates and role rules (window capture runs before the earlier handlers)
+const myRole=()=>document.getElementById('role').value;
+window.addEventListener('click',e=>{
+ if(e.target.closest('#glBtn')&&S.inc.some(x=>x.sev==='High'&&x.st!=='Resolved')){e.stopPropagation();e.preventDefault();toast('Go-live blocked','Resolve all High incidents first (Incidents screen).','warn');return}
+ const b=e.target.closest('.btn.pri');if(b&&myRole()==='Reviewer'&&(current==='golive'||current==='settings')&&!b.closest('.modal')){e.stopPropagation();e.preventDefault();toast('Reviewer role','Go-live approval and settings need an Integration Lead.','warn')}
+},true);
+// downloads
+async function save(name,data,mime){if(!(window.claude&&claude.use)){const u=URL.createObjectURL(new Blob([data],{type:mime||'text/plain'}));const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Saved',name,'ok');return}try{if(window.claude&&claude.use){const d=await claude.use('downloads');if(d){await d.save({filename:name,data});toast('Saved',name,'ok');return}}}catch(e){if(e&&e.code==='declined')return}
+ try{await navigator.clipboard.writeText(data);toast('Copied instead','Downloads are unavailable here; '+name+' is on your clipboard.','warn')}catch(e){const r=document.getElementById('wsOut');r.hidden=false;r.value=data;r.select();toast('Select and copy','Downloads are unavailable here.','warn')}}
+const csv=(h,rows)=>[h].concat(rows).map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n');
+const report=()=>{const t=S.tests,c=s=>t.filter(x=>x.st===s).length,gl=S.golive.filter(x=>x.d).length;
+ return '# X-CHASE handover report\nGenerated '+new Date().toISOString().slice(0,16).replace('T',' ')+'\n\n## Delivery\nOverall progress: '+overall()+'%\n'+S.stageProg.map((p,i)=>'- Stage '+(i+1)+': '+p+'%').join('\n')+'\n\n## Testing\nPassed '+c('pass')+', failed '+c('fail')+', not run '+c('todo')+' of '+t.length+'\n\n## Go-live checklist\n'+gl+' of '+S.golive.length+' complete\n'+S.golive.map(x=>'- ['+(x.d?'x':' ')+'] '+x.t+' ('+x.o+')').join('\n')+'\n\n## Incidents\n'+(S.inc.map(x=>'- '+x.id+' ['+x.sev+'/'+x.st+'] '+x.title+' ('+x.sys+')').join('\n')||'None')+'\n\n## Recent runs\n'+(S.runs.slice(0,5).map(r=>'- '+r.id+' '+r.t+': '+(r.rows.length-r.fail)+'/'+r.rows.length+' passed, avg '+r.avg+' ms').join('\n')||'No runs yet')+'\n\nSimulated data. Prepared with the X-CHASE Integration Workbench.\n'};
+const ACTS=[['Handover report','Markdown summary of delivery, testing, go-live and incidents.','report.md',()=>report()],['Workspace backup','Everything in this workspace as JSON. Re-import it later or on another device.','workspace.json',()=>JSON.stringify(snap(),null,1)],['Incidents','All incidents as CSV.','incidents.csv',()=>csv(['ID','Severity','Title','System','Status','Opened'],S.inc.map(x=>[x.id,x.sev,x.title,x.sys,x.st,x.t]))],['Run history','Every interface result from every run, as CSV.','runs.csv',()=>csv(['Run','Time','Interface','Path','Result','ms'],S.runs.flatMap(r=>r.rows.map(x=>[r.id,r.t,x.id,x.path,x.ok?'pass':'fail',x.ms])))],['Audit log','Every recorded action, as CSV.','audit.csv',()=>csv(['Time','User','Action'],S.audit.map(a=>[a.t,a.u,a.m]))]];
+VIEWS.splice(VIEWS.findIndex(v=>v.id==='lab')+1,0,{id:'workspace',name:'Workspace',grp:'Operations'});renderNav();
+R.workspace=()=>vh('Operations','Workspace','Export your work, back it up, or restore it. Everything is stored in this browser until you export it.','<button class="btn" id="wsReset">Reset demo data</button>')
++'<div class="grid g3">'+ACTS.map((a,i)=>'<div class="card"><h3>'+a[0]+'</h3><p class="mut" style="min-height:44px">'+a[1]+'</p><button class="btn pri" data-w="'+i+'">Download '+a[2]+'</button></div>').join('')
++'<div class="card"><h3>Restore backup</h3><p class="mut" style="min-height:44px">Load a workspace.json you exported earlier. This replaces current data.</p><input type="file" id="wsFile" accept=".json,application/json"></div></div><textarea id="wsOut" hidden rows="8" style="width:100%;margin-top:16px" class="mono"></textarea>';
+A.workspace=()=>{document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const a=ACTS[+b.dataset.w];audit('Exported '+a[2]);save(a[2],a[3]())});
+ wsFile.onchange=()=>{const f=wsFile.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tests)||!Array.isArray(d.stageProg))throw 0;KEYS.forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});renderRail();audit('Workspace restored from '+f.name);toast('Restored',f.name,'ok');go('overview')}catch(e){toast('Not a backup','That file is not a workspace.json from this tool.','bad')}};r.readAsText(f)};
+ wsReset.onclick=()=>{modal('Reset demo data','<p>This clears everything saved in this browser and reloads the original demo data.</p>','<button class="btn" data-act="closeModal()">Cancel</button><button class="btn pri" id="wsOk">Reset</button>');wsOk.onclick=async()=>{try{if(window.__srvReset)await window.__srvReset()}catch(e){}['iiw.state','iiw.ext','iiw.v2','iiw.model'].forEach(k=>localStorage.removeItem(k));location.reload()}}};
+})();
+</script>
+<style>
+.top .client{flex:none}.top .client b,.top .client span{white-space:nowrap}.top .client b{font-size:21px}.top .client span{font-size:9.5px}
+@media(max-width:1500px){.top .chip:not(#role),.top .ovr{display:none}}
+.ac{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin:0 0 16px}@media(max-width:900px){.ac{grid-template-columns:1fr}}
+.ac .row2{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.ac .row2:last-child{border:0}.ac .row2 b{flex:1;font-weight:500}
+.ring{display:flex;gap:16px;align-items:center}.ring svg{flex:none}.ring .big{font:600 34px var(--f-disp)}
+.tbar{display:flex;gap:12px;align-items:center;margin:0 0 14px;flex-wrap:wrap}.tbar .prog{flex:1;min-width:140px}
+.spk{display:grid;grid-template-columns:150px 1fr 70px 70px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.spk svg{width:100%;height:34px}.spk polyline{fill:none;stroke:var(--brass);stroke-width:1.6}
+</style>
+<script>
+(function(){
+const nm=id=>(S.systems.find(s=>s.id===id)||{}).name||id;
+const first=()=>document.querySelector('#canvas .grid');
+// ---------- Overview: readiness score + action center + activity
+const oA=A.overview;A.overview=function(){oA.apply(this,arguments);
+ const t=S.tests,tp=t.filter(x=>x.st==='pass').length/t.length,gl=S.golive.filter(x=>x.d).length/S.golive.length,sp=S.stageProg.reduce((a,b)=>a+b,0)/(S.stageProg.length*100);
+ const hi=S.inc.filter(x=>x.st!=='Resolved'&&x.sev==='High').length,open=S.inc.filter(x=>x.st==='Open').length;
+ const score=Math.max(0,Math.round((tp*.35+gl*.25+sp*.4)*100-hi*8-open*2)),C=2*Math.PI*34,col=score>75?'var(--ok)':score>50?'var(--warn)':'var(--bad)';
+ const items=[];const f=t.filter(x=>x.st==='fail').length,td=t.filter(x=>x.st==='todo').length,ni=S.integrations.filter(x=>x.st!=='pass'&&x.st!=='passed').length;
+ if(hi)items.push(['bad','High','Resolve '+hi+' high-severity incident'+(hi>1?'s':'')+'. They block go-live.','incidents']);
+ if(f)items.push(['bad','Failing','Fix '+f+' failing readiness test'+(f>1?'s':'')+'.','testing']);
+ if(td)items.push(['warn','Pending',td+' test'+(td>1?'s':'')+' not yet run. Run the suite.','testing']);
+ const gp=S.golive.filter(x=>!x.d).length;if(gp)items.push(['warn','Go-live',gp+' go-live checklist item'+(gp>1?'s':'')+' still open.','golive']);
+ if(open)items.push(['info','Open',open+' incident'+(open>1?'s':'')+' awaiting acknowledgement.','incidents']);
+ if(!items.length)items.push(['ok','Clear','Nothing needs attention. You are ready to proceed.','golive']);
+ const el=document.createElement('div');el.className='ac';
+ el.innerHTML='<div class="card"><h3>Needs attention</h3>'+items.map(i=>'<div class="row2"><span class="chip '+i[0]+'">'+i[1]+'</span><b>'+i[2]+'</b><button class="btn sm" data-go="'+i[3]+'">Open</button></div>').join('')+'</div>'
+ +'<div class="card"><h3>Go-live readiness</h3><div class="ring"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+col+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+(C*score/100).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div><div class="big">'+score+'<span class="mut" style="font-size:16px">/100</span></div><div class="mut" style="font-size:12px">From tests, checklist, stage progress and incidents.</div></div></div><h3 style="margin-top:16px">Latest activity</h3>'+(S.audit.slice(0,4).map(a=>'<div class="row2"><span class="mono dim" style="font-size:11px">'+esc(a.t)+'</span><b style="font-size:12.5px">'+esc(a.m)+'</b></div>').join('')||'<p class="mut">No activity yet.</p>')+'</div>';
+ const g=first();if(g&&g.parentNode)g.parentNode.insertBefore(el,g.nextSibling);el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
+// ---------- Testing: suite runner with progress and auto incidents
+const tA=A.testing;A.testing=function(){tA.apply(this,arguments);
+ const bar=document.createElement('div');bar.className='tbar card';bar.style.padding='14px 18px';
+ bar.innerHTML='<button class="btn pri" id="rs">Run full suite</button><button class="btn" id="rf">Re-run failed</button><div class="prog"><i id="rp" style="width:'+Math.round(S.tests.filter(x=>x.st==='pass').length/S.tests.length*100)+'%"></i></div><span class="mono dim" id="rl">'+S.tests.filter(x=>x.st==='pass').length+' / '+S.tests.length+' passing</span>';
+ const g=first();(g||document.querySelector('#canvas')).parentNode.insertBefore(bar,g||null);
+ const run=only=>{const q=S.tests.map((x,i)=>i).filter(i=>!only||S.tests[i].st==='fail');if(!q.length){toast('Nothing to run','No failed tests.');return}rs.disabled=rf.disabled=true;let n=0,fails=0;
+  const step=()=>{if(n>=q.length){const run='RUN-T'+(S.audit.length+1);audit('Test suite finished: '+(q.length-fails)+' passed, '+fails+' failed');if(fails)S.inc.unshift({id:'INC-'+(105+S.inc.length),sev:'Medium',title:fails+' readiness test(s) failed in suite run',sys:'Testing',st:'Open',t:new Date().toTimeString().slice(0,5)});toast('Suite complete',fails?fails+' failed; incident opened.':'All tests passed.',fails?'warn':'ok');go('testing');return}
+   const i=q[n++];S.tests[i].st=Math.random()>.12?'pass':'fail';if(S.tests[i].st==='fail')fails++;const p=S.tests.filter(x=>x.st==='pass').length;rp.style.width=Math.round(p/S.tests.length*100)+'%';rl.textContent='Running '+n+' of '+q.length+' · '+S.tests[i].n;renderRail();setTimeout(step,110)};step()};
+ rs.onclick=()=>run(false);rf.onclick=()=>run(true)};
+// ---------- Monitoring: live latency per integration
+const H={};const mA=A.monitoring;A.monitoring=function(){mA.apply(this,arguments);
+ const box=document.createElement('div');box.className='card';box.id='live';box.innerHTML='<h3>Live interface health</h3><div id="lv"></div>';const g=first();(g||document.querySelector('#canvas')).parentNode.appendChild(box);
+ const draw=()=>{const lv=document.getElementById('lv');if(!lv)return false;lv.innerHTML=S.integrations.map(x=>{const h=H[x.id]=H[x.id]||Array.from({length:30},()=>30+Math.random()*30);h.push(Math.max(12,Math.min(120,h[h.length-1]+(Math.random()-.48)*14)));if(h.length>30)h.shift();const cur=Math.round(h[h.length-1]),mx=120,pts=h.map((v,i)=>(i*(150/29)).toFixed(1)+','+(34-v/mx*32).toFixed(1)).join(' '),st=cur>85?'bad':cur>65?'warn':'ok';
+  return '<div class="spk"><span>'+esc(nm(x.from))+' → '+esc(nm(x.to))+'</span><svg viewBox="0 0 150 34" preserveAspectRatio="none"><polyline points="'+pts+'"/></svg><span class="mono">'+cur+' ms</span><span class="chip '+st+'">'+(st==='ok'?'Healthy':st==='warn'?'Slow':'Degraded')+'</span></div>'}).join('');return true};
+ draw();const iv=setInterval(()=>{if(!draw())clearInterval(iv)},1500)};
+document.querySelectorAll('.nav-item[data-v="house"]').forEach(()=>0);
+})();
+</script>
+<style>
+#lg{position:fixed;inset:0;z-index:200;background:var(--ink,#2a0a12);display:flex;align-items:center;justify-content:center;padding:20px}
+#lg form{width:min(400px,100%);background:var(--panel,#fffdf8);color:var(--fg,#241c18);border:1px solid var(--line2,#d9ccb8);border-radius:12px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+#lg h2{font:600 26px var(--f-disp,serif);margin:0 0 4px}#lg p{margin:0 0 18px;color:var(--mut,#6b5d52);font-size:13px}
+#lg label{display:block;font-size:12px;margin:12px 0 4px;color:var(--mut,#6b5d52)}#lg input{width:100%}
+#lg .err{color:var(--bad,#a62b2b);font-size:13px;min-height:18px;margin-top:10px}#lg .demo{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--brassbg,#f3e6e8);font-size:12px;line-height:1.5}
+#lg button{width:100%;margin-top:14px}
+</style>
+<script>
+(function(){
+const KEYS=['stageProg','systems','links','providers','integrations','mapping','workflow','tests','golive','audit','inc','runs'];
+const TK='iiw.tok',WK='iiw.ws';let tok=localStorage.getItem(TK)||'',user=null,ver=0,last='',online=false,busy=false,mode='local',ws='';
+const snap=()=>{const o={};KEYS.forEach(k=>o[k]=S[k]);return o};
+async function api(p,o={}){const h={'Content-Type':'application/json'};if(mode==='secure'&&tok)h['X-Auth-Token']=tok;if(mode==='review')h['X-Workspace']=ws;const r=await fetch('/api/'+p,Object.assign({headers:h},o));let j={};try{j=await r.json()}catch(e){}return{s:r.status,j}}
+const top=document.querySelector('.top'),roleSel=document.getElementById('role');
+const chip=document.createElement('span');chip.className='chip';chip.id='sync';chip.textContent='Connecting…';top.insertBefore(chip,top.querySelector('.tb')||roleSel);
+const setChip=(t,c)=>{chip.textContent=t;chip.className='chip '+(c||'')};
+const modalOpen=()=>document.querySelector('#modalRoot .modal')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+function apply(st,rerender){KEYS.forEach(k=>{if(st[k]!==undefined)S[k]=st[k]});last=JSON.stringify(snap());renderRail();if(rerender&&!modalOpen())go(current)}
+function login(msg){return new Promise(res=>{const o=document.createElement('div');o.id='lg';o.innerHTML='<form><h2>X-CHASE Workbench</h2><p>Sign in to open the Atlas Markets mandate.</p><label>Email</label><input id="le" type="email" autocomplete="username" required><label>Password</label><input id="lp" type="password" autocomplete="current-password" required><div class="err" id="lr">'+(msg||'')+'</div><button class="btn pri" type="submit">Sign in</button></form>';document.body.appendChild(o);
+ o.querySelector('form').onsubmit=async e=>{e.preventDefault();const lr=document.getElementById('lr');lr.textContent='';const r=await api('login',{method:'POST',body:JSON.stringify({email:le.value,password:lp.value})});if(r.s===200){tok=r.j.token;localStorage.setItem(TK,tok);o.remove();res(r.j.user)}else lr.textContent=r.j.error||'Sign in failed.'};le.focus()})}
+async function push(){if(!online||busy||!user||user.role==='Viewer')return;const j=JSON.stringify(snap());if(j===last)return;busy=true;setChip('Saving…','warn');
+ try{const r=await api('state',{method:'PUT',body:JSON.stringify({base:ver,state:snap()})});
+  if(r.s===200){ver=r.j.v;if(r.j.golive&&JSON.stringify(r.j.golive)!==JSON.stringify(S.golive)){S.golive=r.j.golive;toast('Go-live unchanged','Only an Integration Lead can change the go-live checklist.','warn');go(current)}last=JSON.stringify(snap());setChip('Saved','ok')}
+  else if(r.s===409){apply(r.j.state||{},true);ver=r.j.v;toast('Updated elsewhere','Your view was refreshed with the latest saved version.','warn');setChip('Synced','ok')}
+  else if(r.s===401&&mode==='secure'){await relogin()}else setChip('Save failed','bad')}catch(e){setChip('Offline','bad')}busy=false}
+async function poll(){if(!online||busy)return;try{const r=await api('state');if(r.s===401&&mode==='secure')return relogin();if(r.s===200&&r.j.v>ver&&JSON.stringify(snap())===last){ver=r.j.v;if(r.j.state)apply(r.j.state,true);setChip('Synced','ok')}}catch(e){setChip('Offline','bad')}}
+async function relogin(){tok='';localStorage.removeItem(TK);user=await login('Your session expired. Sign in again.');await boot(user)}
+async function load(){const r=await api('state');if(r.s===401&&mode==='secure')return relogin();ver=r.j.v||0;if(r.j.state)apply(r.j.state,true);else{last='';online=true;await push()}online=true}
+async function boot(u){user=u;const a=audit,t=toast;audit=()=>{};toast=()=>{};roleSel.value=u.role;roleSel.dispatchEvent(new Event('change'));audit=a;toast=t;roleSel.disabled=true;roleSel.title='Role is set by your account';
+ if(!document.getElementById('who')){const b=document.createElement('button');b.className='tb';b.id='who';b.textContent=u.name+' · Sign out';b.onclick=()=>{tok='';localStorage.removeItem(TK);location.reload()};top.insertBefore(b,roleSel)}
+ await load();setChip(u.role==='Viewer'?'Read-only':'Synced','ok')}
+function share(){const b=document.createElement('button');b.className='tb';b.textContent='Share';b.title='Copy a link that opens this same workspace';b.onclick=async()=>{const u=location.origin+'/?w='+ws;try{await navigator.clipboard.writeText(u);toast('Link copied','Anyone with this link can open and edit this workspace.','ok')}catch(e){prompt('Copy this link',u)}};top.insertBefore(b,roleSel)}
+window.__srvReset=async()=>{if(online&&(mode==='review'||(user&&user.role==='Integration Lead')))await api('state',{method:'DELETE'})};
+setInterval(push,1500);setInterval(poll,5000);
+(async()=>{let h;try{h=await api('health');if(h.s!==200||!h.j.ok)throw 0}catch(e){setChip('Saved in this browser');return}
+ if(h.j.mode==='secure'){mode='secure';let u=null;if(tok){const m=await api('me');if(m.s===200)u=m.j.user;else{tok='';localStorage.removeItem(TK)}}if(!u)u=await login();await boot(u);return}
+ if(h.j.storage!=='redis'){setChip('Saved in this browser');return}
+ const q=new URLSearchParams(location.search).get('w'),ok=x=>/^[a-f0-9]{32}$/.test(x||'');
+ ws=ok(q)?q:ok(localStorage.getItem(WK))?localStorage.getItem(WK):Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+ localStorage.setItem(WK,ws);if(q)history.replaceState(null,'',location.pathname);
+ mode='review';user={name:'Guest',role:'Integration Lead'};await load();setChip('Synced','ok');share();
+ if(!localStorage.getItem('iiw.welcome')){localStorage.setItem('iiw.welcome','1');toast('Welcome','This is your own private sandbox. Every button works, press Ctrl K to search, and use Share to open it on another device.','ok')}})();
+})();
+</script></body></html>
