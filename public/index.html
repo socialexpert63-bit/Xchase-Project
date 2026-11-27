@@ -912,4 +912,34 @@ setInterval(push,1500);setInterval(poll,5000);
  mode='review';user={name:'Guest',role:'Integration Lead'};await load();setChip('Synced','ok');share();
  if(!localStorage.getItem('iiw.welcome')){localStorage.setItem('iiw.welcome','1');toast('Welcome','This is your own private sandbox. Every button works, press Ctrl K to search, and use Share to open it on another device.','ok')}})();
 })();
+</script>
+<style>
+.tour-g{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(250px,1fr);gap:16px}@media(max-width:980px){.tour-g{grid-template-columns:1fr}}
+.tour-v{width:100%;display:block;border-radius:10px;background:#14050a;aspect-ratio:16/9}
+.chl{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}.chl li{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.chl li:hover{background:var(--brassbg)}.chl li.on{background:var(--brassbg);border-color:var(--brass);color:var(--brass2)}.chl li small{margin-left:auto;font:11px var(--f-mono);color:var(--dim)}
+.chl li i{font:600 11px var(--f-mono);font-style:normal;color:var(--dim);width:22px}
+.promo{display:flex;gap:20px;align-items:center;cursor:pointer;margin:0 0 16px}.promo img{width:230px;max-width:38%;border-radius:8px;border:1px solid var(--line2);display:block}
+.promo .pl{width:44px;height:44px;border-radius:50%;background:var(--brass);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.promo h3{margin:0 0 4px}.promo p{margin:0 0 12px}
+</style>
+<script>
+(function(){
+const TOUR={"ch": [["Welcome", 0], ["Overview", 13.1], ["The House", 23.8], ["Architecture", 36.6], ["Vendor evaluation", 55.0], ["Testing", 68.6], ["Monitoring", 80.0], ["Run history", 89.5], ["Incidents", 104.7], ["Transform lab", 123.4], ["Search and roles", 134.3], ["Export", 147.1], ["Ready to review", 161.7]], "tx": ["Welcome to the X-CHASE Integration Workbench. One platform that takes an institutional mandate from design, through vendor integration, all the way to go-live.", "The overview is your command centre. A live readiness score and a priority list show exactly what needs attention before launch.", "The House brings X-CHASE's capabilities, engagement models and partner network into the same workspace, so every decision stays on mandate.", "On the architecture blueprint, drag any system into place. The layout is saved, and every interface stays linked to its owner.", "Vendor evaluation scores each provider on security, maturity and commercial fit, across technology, liquidity, regulatory and banking partners.", "Run the full readiness suite in one click. Each test reports as it runs, and any failure opens an incident automatically.", "Monitoring shows live latency for every interface, so a degraded connection is visible the moment it appears.", "Run history executes every interface and keeps each result, so you always have evidence of what passed, and when.", "Incidents track faults from detection to resolution. Acknowledge, resolve, or report a new issue in seconds.", "The transform lab lets you test any field transformation on a sample value, before it goes into a live mapping.", "Press control K to jump anywhere. Roles control access: a viewer can look, but cannot change anything.", "Switch themes, then export a handover report, a full backup, or any log, ready for your client.", "Every feature works, in your own private sandbox. Open the link, and try it."]};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const i0=VIEWS.findIndex(v=>v.id==='overview')+1;VIEWS.splice(i0,0,{id:'tour',name:'Product tour',grp:'Command'});renderNav();
+R.tour=()=>vh('Command','Product tour','A narrated two-minute walkthrough of every part of the workbench. Jump to any chapter, turn captions on, or read the script below.','<a class="btn" style="text-decoration:none;color:inherit" href="tour.mp4" download>Download video</a>')
++'<div class="tour-g"><div class="card" style="padding:14px"><video id="tv" class="tour-v" controls preload="metadata" playsinline poster="tour-poster.jpg"><source src="tour.mp4" type="video/mp4"><track kind="captions" src="tour.vtt" srclang="en" label="English" default>Your browser cannot play this video. Use the Download video button.</video>'
++'<p class="mut" id="tnow" style="margin:10px 2px 0;font-size:13px">Chapter 1 of '+TOUR.ch.length+': '+TOUR.ch[0][0]+'</p></div>'
++'<div class="card"><h3>Chapters</h3><ul class="chl" id="chl">'+TOUR.ch.map((c,i)=>'<li data-t="'+c[1]+'" data-i="'+i+'"><i>'+String(i+1).padStart(2,'0')+'</i>'+c[0]+'<small>'+fmt(c[1])+'</small></li>').join('')+'</ul></div></div>'
++'<div class="card" style="margin-top:16px"><details><summary style="cursor:pointer;font-weight:600">Read the script</summary><div style="margin-top:12px;max-width:80ch">'+TOUR.tx.map((t,i)=>'<p class="mut"><b style="color:var(--fg)">'+TOUR.ch[i][0]+'.</b> '+t+'</p>').join('')+'</div></details></div>';
+A.tour=()=>{const v=document.getElementById('tv'),li=[...document.querySelectorAll('#chl li')],now=document.getElementById('tnow');
+ const cur=t=>{let k=0;TOUR.ch.forEach((c,i)=>{if(t>=c[1]-0.3)k=i});return k};let last=-1;
+ v.ontimeupdate=()=>{const k=cur(v.currentTime);if(k!==last){last=k;li.forEach((l,i)=>l.classList.toggle('on',i===k));now.textContent='Chapter '+(k+1)+' of '+TOUR.ch.length+': '+TOUR.ch[k][0];const a=li[k];if(a&&a.scrollIntoView)a.parentNode.scrollTop=a.offsetTop-80}};
+ li.forEach(l=>l.onclick=()=>{v.currentTime=+l.dataset.t;v.play().catch(()=>{});audit('Tour chapter opened: '+TOUR.ch[+l.dataset.i][0])});
+ v.onplay=()=>{if(!window.__tourPlayed){window.__tourPlayed=1;audit('Product tour started')}}};
+const oA=A.overview;A.overview=function(){oA.apply(this,arguments);const ac=document.querySelector('.ac');if(!ac||document.getElementById('promo'))return;
+ const p=document.createElement('div');p.id='promo';p.className='card promo';p.innerHTML='<img src="tour-poster.jpg" alt="Product tour preview"><div><h3>New here? Watch the 2-minute tour</h3><p class="mut">A narrated walkthrough of the overview, architecture, testing, monitoring, incidents and exports.</p><button class="btn pri" id="promoBtn"><span class="pl" style="display:inline-flex;width:20px;height:20px;font-size:9px;margin-right:8px;background:rgba(255,255,255,.25)">&#9654;</span>Watch the tour</button></div>';
+ ac.parentNode.insertBefore(p,ac);p.onclick=()=>go('tour')};
+})();
 </script></body></html>
